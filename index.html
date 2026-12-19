@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>مرآة الأشعة — الجسم كامل</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#050a12">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="مرآة الأشعة">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#050a12;--panel:#0b1422;--line:#1c2b42;--txt:#e6f0ff;--mut:#8aa0bf;--acc:#5fd4ff;--acc2:#ffd166}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:'Tajawal',system-ui,sans-serif}
+#app{display:flex;height:100vh;width:100vw;overflow:hidden}
+#stageWrap{flex:1;position:relative;display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;padding:10px}
+#stage{display:block;background:#000;border-radius:14px;box-shadow:0 0 0 1px #12233a,0 20px 60px rgba(0,0,0,.6)}
+#overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:24px;background:radial-gradient(circle at 50% 40%,rgba(20,60,110,.55),rgba(2,6,13,.92));z-index:5}
+#overlay h1{margin:0;font-size:clamp(28px,5vw,52px);font-weight:800;letter-spacing:.5px;text-shadow:0 0 24px rgba(95,212,255,.6)}
+#overlay p{margin:0;color:var(--mut);max-width:520px;line-height:1.7;white-space:pre-line}
+#startBtn,#retryBtn{font:800 22px Tajawal,sans-serif;color:#021018;background:linear-gradient(135deg,#7fe3ff,#3aa8ff);border:none;border-radius:999px;padding:16px 46px;cursor:pointer;box-shadow:0 0 30px rgba(95,212,255,.55)}
+#startBtn:disabled{opacity:.6;cursor:wait}
+#retryBtn{display:none;font-size:18px;padding:12px 30px}
+#msg.err{color:#ff9aa8}
+#panel{width:310px;flex:none;background:var(--panel);border-inline-start:1px solid var(--line);overflow-y:auto;padding:14px 16px 30px}
+#panel h1{font-size:20px;margin:4px 0 12px;font-weight:800}
+#panel h1 small{display:block;font-size:13px;color:var(--mut);font-weight:500}
+#panel section{border-top:1px solid var(--line);padding:12px 0 6px}
+#panel h2{font-size:14px;color:var(--acc);margin:0 0 10px;font-weight:700}
+.seg{display:flex;background:#06101c;border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px;margin-bottom:10px}
+.seg button{flex:1;font:700 14px Tajawal,sans-serif;color:var(--mut);background:none;border:none;border-radius:8px;padding:8px 4px;cursor:pointer}
+.seg button.on{background:#17406b;color:#fff}
+.sl{display:block;font-size:13px;color:var(--mut);margin:6px 0 10px}
+.sl span{float:left;color:var(--txt);direction:ltr}
+.sl input{width:100%;accent-color:var(--acc);margin-top:4px}
+.tg{display:flex;align-items:center;justify-content:space-between;font-size:14px;padding:6px 0;cursor:pointer}
+.tg input{appearance:none;width:40px;height:22px;border-radius:99px;background:#22324a;position:relative;cursor:pointer;flex:none;transition:.2s}
+.tg input::after{content:'';position:absolute;top:3px;right:3px;width:16px;height:16px;border-radius:50%;background:#9fb3cf;transition:.2s}
+.tg input:checked{background:#1d7fc4}
+.tg input:checked::after{right:21px;background:#fff}
+.btn{width:100%;font:700 15px Tajawal,sans-serif;color:var(--txt);background:#142540;border:1px solid var(--line);border-radius:10px;padding:10px;cursor:pointer;margin-bottom:8px}
+.btn.rec{background:#5a1020;border-color:#8a2035}
+.note{font-size:12px;color:var(--mut);line-height:1.6}
+#video{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none;left:0;top:0}
+@media (max-width:820px){
+  #app{flex-direction:column;height:auto;min-height:100vh;overflow:visible}
+  #stageWrap{flex:none;padding:6px}
+  #panel{width:100%;border:none;border-top:1px solid var(--line)}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stageWrap">
+    <canvas id="stage" width="1280" height="720"></canvas>
+    <div id="overlay">
+      <h1>مرآة الأشعة</h1>
+      <p>تشريح تعليمي يظهر على وجهك وجسمك ويديك ويتحرك معك في الوقت الحقيقي، بتتبع الذكاء الاصطناعي.</p>
+      <button id="startBtn">ابدأ</button>
+      <p id="msg">جاري تحميل نماذج التتبع…</p>
+      <button id="retryBtn">إعادة المحاولة</button>
+    </div>
+  </div>
+  <aside id="panel">
+    <h1>مرآة الأشعة <small>الجسم كامل · MediaPipe</small></h1>
+    <section><h2>المظهر</h2>
+      <div class="seg" data-key="look"><button data-v="xray" class="on">أشعة</button><button data-v="model">نموذج ملوّن</button></div>
+      <label class="sl">ظهور الكاميرا تحت النموذج <span id="camV">35%</span><input type="range" id="cam" min="0" max="1" step="0.01" value="0.35"></label>
+    </section>
+    <section><h2>طريقة الكشف</h2>
+      <div class="seg" data-key="reveal"><button data-v="full" class="on">كامل</button><button data-v="lens">عدسة على السبابة</button></div>
+      <label class="sl">حجم العدسة <span id="lensV">22%</span><input type="range" id="lens" min="0.1" max="0.45" step="0.01" value="0.22"></label>
+      <label class="tg">أسماء الأجزاء <input type="checkbox" id="names" checked></label>
+    </section>
+    <section><h2>الطبقات</h2>
+      <label class="tg">الجمجمة <input type="checkbox" data-layer="skull" checked></label>
+      <label class="tg">الدماغ <input type="checkbox" data-layer="brain" checked></label>
+      <label class="tg">العينان <input type="checkbox" data-layer="eyes" checked></label>
+      <label class="tg">عضلات الوجه <input type="checkbox" data-layer="muscles"></label>
+      <label class="tg">عظام الجسم <input type="checkbox" data-layer="body" checked></label>
+      <label class="tg">الأعضاء الداخلية <input type="checkbox" data-layer="organs" checked></label>
+      <label class="tg">الأوعية الدموية <input type="checkbox" data-layer="vessels"></label>
+      <label class="tg">عظام اليد <input type="checkbox" data-layer="hands" checked></label>
+      <label class="tg">أوتار الأصابع <input type="checkbox" data-layer="tendons"></label>
+      <label class="tg">الخط الخارجي للرأس واليد <input type="checkbox" data-layer="outline"></label>
+    </section>
+    <section><h2>ضبط الرأس</h2>
+      <label class="sl">الحجم <span id="sizeV">1.00</span><input type="range" id="size" min="0.8" max="1.25" step="0.01" value="1"></label>
+      <label class="sl">أعلى / أسفل <span id="udV">0.00</span><input type="range" id="ud" min="-0.3" max="0.3" step="0.01" value="0"></label>
+      <label class="sl">أمام / خلف <span id="fbV">0.00</span><input type="range" id="fb" min="-0.5" max="0.5" step="0.01" value="0"></label>
+    </section>
+    <section><h2>الشاشة والتسجيل</h2>
+      <div class="seg" data-key="aspect"><button data-v="h" class="on">16:9 لابتوب</button><button data-v="v">9:16 ريلز</button></div>
+      <button class="btn" id="recBtn">⏺ تسجيل فيديو</button>
+      <button class="btn" id="resetBtn">↺ إعادة الضبط</button>
+      <p class="note">أشِر بإصبع السبابة إلى أي جزء وثبّته نصف ثانية لتظهر بطاقة باسمه ومعلومة عنه. اللوحة هذه لا تظهر في التسجيل.</p>
+    </section>
+  </aside>
+</div>
+<video id="video" playsinline muted></video>
+<script type="module">
+const $=id=>document.getElementById(id);
+const canvas=$('stage'), ctx=canvas.getContext('2d');
+const video=$('video');
+const anat=document.createElement('canvas'), actx=anat.getContext('2d');
+const glow=document.createElement('canvas'), gctx=glow.getContext('2d');
+const HAS_FILTER=typeof ctx.filter==='string';
+let W=1280,H=720,SAFE={t:20,b:700},FS=17,VIGN=null;
+
+/* ---------- math ---------- */
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1]], sub=(a,b)=>[a[0]-b[0],a[1]-b[1]], mul=(a,s)=>[a[0]*s,a[1]*s];
+const lerp=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t], mid=(a,b)=>lerp(a,b,.5);
+const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]), len=a=>Math.hypot(a[0],a[1]);
+const nrm=a=>{const l=Math.hypot(a[0],a[1])||1;return[a[0]/l,a[1]/l]}, prp=a=>[-a[1],a[0]], dot=(a,b)=>a[0]*b[0]+a[1]*b[1];
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const bbox=pts=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const p of pts){if(p[0]<x0)x0=p[0];if(p[0]>x1)x1=p[0];if(p[1]<y0)y0=p[1];if(p[1]>y1)y1=p[1];}return{x0,y0,x1,y1,cx:(x0+x1)/2,cy:(y0+y1)/2};};
+let seed=7; const rnd=()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646;};
+
+/* ---------- landmark index sets ---------- */
+const FACE_OVAL=[10,338,297,332,284,251,389,356,454,323,361,288,397,365,379,378,400,377,152,148,176,149,150,136,172,58,132,93,234,127,162,21,54,103,67,109];
+const LOWER_B2A=[454,323,361,288,397,365,379,378,400,377,152,148,176,149,150,136,172,58,132,93,234];
+const JAW_A2B=[172,136,150,149,176,148,152,377,400,378,379,365,397];
+const LIPS_OUT=[61,185,40,39,37,0,267,269,270,409,291,375,321,405,314,17,84,181,91,146];
+const BROW_A=[70,63,105,66,107], BROW_B=[300,293,334,296,336];
+
+/* ---------- procedural detail (fixed seed) ---------- */
+const GYRI=[];
+for(let k=0;k<90;k++){let u,v;do{u=rnd()*2-1;v=rnd()*2-1;}while(u*u+v*v>0.95);let ang=rnd()*6.283;const pts=[[u,v]];for(let j=0;j<6;j++){ang+=(rnd()-.5)*2;u+=Math.cos(ang)*.08;v+=Math.sin(ang)*.08;pts.push([u,v]);}GYRI.push(pts);}
+const SMALLINT=[];
+for(let r=0;r<6;r++){const b=.77+r*.038;const dir=r%2?-1:1;for(let k=0;k<=8;k++){const a=dir*(-.3+k*.075);SMALLINT.push([a+(rnd()-.5)*.04,b+Math.sin(k*1.7+r)*.012]);}}
+
+/* ---------- anatomy facts (Arabic) ---------- */
+const INFO={
+ skull:['الجمجمة','Cranium','تحمي الدماغ، وتتكون لدى البالغ من 22 عظمة (دون عظيمات الأذن).'],
+ orbit:['محجر العين','Orbit','تجويف عظمي يحمي العين، وتشترك 7 عظام في تكوينه.'],
+ nasal:['عظما الأنف','Nasal bones','عظمتان صغيرتان تشكّلان جسر الأنف، وبقية الأنف غضاريف.'],
+ zygoma:['عظم الوجنة','Zygomatic bone','يشكّل بروز الخد وجزءًا من جدار محجر العين.'],
+ maxilla:['عظم الفك العلوي','Maxilla','يحمل الأسنان العلوية ويشكّل جزءًا من سقف الفم.'],
+ mandible:['الفك السفلي','Mandible','أكبر عظام الوجه وأقواها، وهو العظم الذي يتحرك عند فتح الفم.'],
+ teeth:['الأسنان','Teeth','لدى البالغ عادةً 32 سنًا، منها 4 أضراس عقل.'],
+ tmj:['المفصل الصدغي الفكي','Temporomandibular joint','يقع أمام الأذن، ويسمح بفتح الفم وإغلاقه وتحريك الفك جانبيًا.'],
+ frontal:['الفص الجبهي','Frontal lobe','يساهم في التخطيط واتخاذ القرار والحركة الإرادية.'],
+ parietal:['الفص الجداري','Parietal lobe','يعالج اللمس والإحساس بوضع الجسم.'],
+ temporal:['الفص الصدغي','Temporal lobe','يعالج السمع ويساهم في الذاكرة واللغة.'],
+ eye:['كرة العين','Eyeball','قطرها لدى البالغ نحو 24 ملم.'],
+ frontalis:['العضلة الجبهية','Frontalis','ترفع الحاجبين وتصنع خطوط الجبهة.'],
+ orbOculi:['العضلة الدويرية العينية','Orbicularis oculi','تحيط بالعين وتغلق الجفنين.'],
+ orbOris:['العضلة الدويرية الفموية','Orbicularis oris','تحيط بالفم وتغلق الشفتين وتضمّهما.'],
+ zygMajor:['العضلة الوجنية الكبرى','Zygomaticus major','تسحب زاوية الفم إلى الأعلى والخارج عند الابتسامة.'],
+ masseter:['العضلة الماضغة','Masseter','ترفع الفك السفلي لإغلاق الفم أثناء المضغ.'],
+ temporalis:['العضلة الصدغية','Temporalis','عضلة مروحية على جانب الرأس تساعد في إغلاق الفك.'],
+ stArtery:['الشريان الصدغي السطحي','Superficial temporal a.','يمكن الإحساس بنبضه أمام الأذن مباشرة.'],
+ facialArtery:['الشريان الوجهي','Facial artery','يمكن جسّ نبضه على الحافة السفلية للفك أمام العضلة الماضغة.'],
+ carotid:['الشريان السباتي','Common carotid a.','ينقل الدم إلى الرأس والعنق، ويُجسّ نبضه على جانب العنق.'],
+ aorta:['الشريان الأبهر','Aorta','أكبر شريان في الجسم، ويخرج من البطين الأيسر للقلب.'],
+ brachialA:['الشريان العضدي','Brachial artery','يُقاس عليه ضغط الدم عادةً بكُمّ الجهاز على الذراع.'],
+ femoralA:['الشريان الفخذي','Femoral artery','شريان كبير يُجسّ نبضه في أعلى الفخذ عند المغبن.'],
+ clavicle:['الترقوة','Clavicle','تصل الكتف بعظم القص، وهي من أكثر العظام تعرضًا للكسر.'],
+ sternum:['عظم القص','Sternum','يتكون من 3 أجزاء: القبضة والجسم والناتئ الخنجري.'],
+ ribs:['الأضلاع','Ribs','12 زوجًا: 7 تتصل بالقص مباشرة، و3 بشكل غير مباشر، و2 عائمة.'],
+ spine:['العمود الفقري','Vertebral column','نحو 33 فقرة: 7 عنقية و12 صدرية و5 قطنية، ثم العجز والعصعص.'],
+ pelvis:['الحوض','Pelvis','يتكون من عظمي الورك والعجز والعصعص، ويحمل وزن الجزء العلوي من الجسم.'],
+ humerus:['عظم العضد','Humerus','العظم الطويل في الذراع العلوية بين الكتف والمرفق.'],
+ radiusUlna:['الكعبرة والزند','Radius & Ulna','الكعبرة في جهة الإبهام، والزند في جهة الخنصر.'],
+ femur:['عظم الفخذ','Femur','أطول عظمة في جسم الإنسان وأقواها.'],
+ patella:['الرضفة','Patella','عظمة الركبة، وهي أكبر عظمة سمسمانية في الجسم.'],
+ tibiaFibula:['الظنبوب والشظية','Tibia & Fibula','الظنبوب يحمل معظم وزن الجسم، والشظية أرفع منه.'],
+ foot:['عظام القدم','Foot bones','في كل قدم 26 عظمة.'],
+ lungs:['الرئتان','Lungs','الرئة اليمنى 3 فصوص واليسرى فصّان لإفساح مكان للقلب.'],
+ heart:['القلب','Heart','بحجم قبضة اليد تقريبًا، ويميل إلى يسار الصدر.'],
+ liver:['الكبد','Liver','أكبر غدة في الجسم، ويقع في أعلى يمين البطن.'],
+ stomach:['المعدة','Stomach','تقع في أعلى يسار البطن، وتهضم الطعام بعصارتها الحمضية.'],
+ kidneys:['الكليتان','Kidneys','تقعان خلف البطن على جانبي العمود الفقري، والكلية اليمنى أخفض قليلًا.'],
+ smallInt:['الأمعاء الدقيقة','Small intestine','طولها نحو 6 أمتار، وفيها يُمتص معظم الغذاء.'],
+ largeInt:['الأمعاء الغليظة','Large intestine','طولها نحو 1.5 متر، وتمتص الماء من بقايا الطعام.'],
+ carpals:['عظام الرسغ (8)','Carpal bones','8 عظام صغيرة مرتبة في صفّين.'],
+ metacarpals:['عظام المشط (5)','Metacarpals','5 عظام تشكّل راحة اليد.'],
+ phalanges:['السلاميات (14)','Phalanges','14 سلامية في كل يد: 3 في كل إصبع و2 في الإبهام.'],
+ thumb:['سلاميات الإبهام','Thumb phalanges','للإبهام سلاميتان فقط بلا سلامية وسطى.'],
+ tendons:['أوتار الأصابع','Finger tendons','تربط عضلات الساعد بعظام الأصابع فتحرّكها.'],
+};
+
+/* ---------- settings ---------- */
+const S={look:'xray',reveal:'full',lens:.22,cam:.35,size:1,ud:0,fb:0,names:true,aspect:'h',
+ L:{skull:true,brain:true,eyes:true,muscles:false,body:true,organs:true,vessels:false,hands:true,tendons:false,outline:false}};
+const DEF=JSON.parse(JSON.stringify(S));
+
+/* ---------- palettes ---------- */
+const PX={xray:true,boneFill:'rgba(95,125,170,0.30)',boneEdge:'rgba(215,232,255,0.85)',boneFaint:'rgba(90,120,165,0.14)',edgeFaint:'rgba(170,200,240,0.35)',
+ skullFill:'rgba(95,125,170,0.22)',tooth:'rgba(185,215,255,0.55)',toothEdge:'rgba(235,245,255,0.9)',cart:'rgba(120,160,210,0.16)',
+ brainFill:'rgba(150,125,255,0.13)',brainLine:'rgba(185,170,255,0.42)',eyeFill:'rgba(130,195,255,0.10)',eyeLine:'rgba(165,220,255,0.65)',iris:'rgba(120,235,255,0.8)',
+ musFill:'rgba(255,120,95,0.14)',musLine:'rgba(255,150,125,0.45)',art:'rgba(255,80,105,0.85)',outline:'rgba(80,220,255,0.55)',tendon:'140,255,225',
+ organ:{lungs:['rgba(80,160,255,0.09)','rgba(130,205,255,0.55)'],heart:['rgba(255,100,135,0.15)','rgba(255,150,175,0.7)'],liver:['rgba(255,160,100,0.09)','rgba(255,190,140,0.5)'],
+  stomach:['rgba(255,200,120,0.09)','rgba(255,215,160,0.5)'],kidneys:['rgba(255,140,130,0.08)','rgba(255,175,165,0.45)'],smallInt:['rgba(255,210,170,0.04)','rgba(255,220,190,0.16)'],
+  largeInt:['rgba(255,190,140,0.05)','rgba(255,205,165,0.22)'],diaphragm:['rgba(0,0,0,0)','rgba(160,200,255,0.28)']}};
+const PM={xray:false,boneFill:'#efe3c8',boneEdge:'#8f7c5c',boneFaint:'rgba(239,227,200,0.35)',edgeFaint:'rgba(143,124,92,0.5)',
+ skullFill:'rgba(239,227,200,0.55)',tooth:'#fbf7ea',toothEdge:'#a99c7f',cart:'rgba(200,225,235,0.75)',
+ brainFill:'#efb7bf',brainLine:'#b57682',eyeFill:'#f5f5f0',eyeLine:'#8a9aa8',iris:'#2f6d92',
+ musFill:'rgba(190,52,42,0.82)',musLine:'rgba(240,140,128,0.9)',art:'#e3202f',outline:'rgba(0,200,255,0.7)',tendon:'235,235,215',
+ organ:{lungs:['rgba(232,128,148,0.85)','#a5435a'],heart:['#c3283d','#7d1020'],liver:['#8e2f22','#561810'],stomach:['#e59a78','#a35a3e'],
+  kidneys:['#8c3a36','#552020'],smallInt:['#f0b19b','#b8785f'],largeInt:['#d98a68','#94563c'],diaphragm:['rgba(0,0,0,0)','rgba(170,60,50,0.7)']}};
+
+/* ---------- One-Euro smoothing for landmark arrays ---------- */
+class PF{
+ constructor(mc,beta){this.mc=mc;this.beta=beta;this.prev=null;this.d=null;this.t=0;}
+ reset(){this.prev=null;}
+ a(cut,dt){const tau=1/(6.2832*cut);return 1/(1+tau/dt);}
+ f(pts,t){
+  const n=pts.length;
+  if(!this.prev||this.prev.length!==n*3||t-this.t>500){
+   this.prev=new Float32Array(n*3);this.d=new Float32Array(n*3);
+   for(let i=0;i<n;i++){this.prev[i*3]=pts[i].x;this.prev[i*3+1]=pts[i].y;this.prev[i*3+2]=pts[i].z||0;}
+   this.t=t;return this.prev;
+  }
+  const dt=Math.max(1e-3,(t-this.t)/1000);this.t=t;const ad=this.a(1,dt);
+  for(let i=0;i<n;i++){const q=pts[i];const raw=[q.x,q.y,q.z||0];
+   for(let k=0;k<3;k++){const j=i*3+k;const dx=(raw[k]-this.prev[j])/dt;const ed=this.d[j]+ad*(dx-this.d[j]);this.d[j]=ed;
+    const al=this.a(this.mc+this.beta*Math.abs(ed),dt);this.prev[j]+=al*(raw[k]-this.prev[j]);}}
+  return this.prev;
+ }
+}
+
+/* ---------- tracking state ---------- */
+const st={
+ face:{f:new PF(1.3,7),pts:null,seen:-1e9,a:0,jaw:0,mat:null},
+ hands:[0,1].map(()=>({f:new PF(1.6,10),pts:null,seen:-1e9,a:0})),
+ pose:{f:new PF(1.0,6),pts:null,vis:new Float32Array(33),seen:-1e9,a:0},
+};
+let faceLM=null,handLM=null,poseLM=null;
+let running=false,lastVT=-1,lastNow=performance.now(),fps=30,heavy=false,slot=0;
+const cost={f:8,h:8,p:8};
+let M={s:1,ox:0,oy:0,vw:1280,vh:720};
+const mp=(x,y)=>[W-(M.ox+x*M.vw*M.s),M.oy+y*M.vh*M.s];
+const PARTS=[],LABELS=[];
+const lensSt={x:W/2,y:H/2,a:0};
+const PT={anchor:null,t0:0,sel:null,selT:0,prog:0,hover:null};
+let countdownVal=0,rec=null,chunks=[],recStart=0;
+
+function addPart(id,owner,shapes,pri=0){PARTS.push({id,owner,shapes,pri,key:id+'|'+owner});}
+function addLabel(id,anchor,side,gb,owner=''){if(S.names)LABELS.push({id,anchor,side,gb,owner});}
+
+/* ---------- MediaPipe ---------- */
+const MP='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const FACE_URL='https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+const HAND_URL='https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+const POSE_URL='https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+let poseFailed=false;
+async function loadModels(){
+ const { FilesetResolver, FaceLandmarker, HandLandmarker, PoseLandmarker } = await import(MP+'/vision_bundle.mjs');
+ const vision = await FilesetResolver.forVisionTasks(MP+'/wasm');
+ const mk=async(Cls,url,opts)=>{let err;for(const d of ['GPU','CPU']){try{return await Cls.createFromOptions(vision,{baseOptions:{modelAssetPath:url,delegate:d},runningMode:'VIDEO',...opts});}catch(e){err=e;}}throw err;};
+ faceLM=await mk(FaceLandmarker,FACE_URL,{numFaces:1,outputFacialTransformationMatrixes:true,outputFaceBlendshapes:true,minFaceDetectionConfidence:.5,minFacePresenceConfidence:.5,minTrackingConfidence:.5});
+ setMsg('تم تحميل نموذج الوجه… جاري تحميل نموذج اليد');
+ handLM=await mk(HandLandmarker,HAND_URL,{numHands:2,minHandDetectionConfidence:.6,minHandPresenceConfidence:.6,minTrackingConfidence:.5});
+ setMsg('جاري تحميل نموذج الجسم…');
+ try{poseLM=await mk(PoseLandmarker,POSE_URL,{numPoses:1,minPoseDetectionConfidence:.5,minPosePresenceConfidence:.5,minTrackingConfidence:.5});}
+ catch(e){poseFailed=true;console.warn('pose',e);}
+ if(!running) setMsg('النماذج جاهزة. اضغط «ابدأ» واسمح باستخدام الكاميرا.');
+}
+const modelsPromise=loadModels(); modelsPromise.catch(e=>{console.error(e);if(!running)setMsg('تعذّر تحميل نماذج التتبع. تأكد من اتصال الإنترنت.',true);});
+
+function setMsg(t,err){const m=$('msg');m.textContent=t;m.classList.toggle('err',!!err);}
+function showErr(t){$('overlay').style.display='flex';setMsg(t,true);$('startBtn').style.display='none';$('retryBtn').style.display='inline-block';}
+$('retryBtn').onclick=()=>location.reload();
+
+const withTimeout=(p,ms,name)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej({name}),ms))]);
+async function startCamera(){
+ let framed=false;try{framed=window.top!==window.self;}catch(e){framed=true;}
+ if(framed)throw {name:'Framed'};
+ if(!window.isSecureContext)throw {name:'Insecure'};
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) throw {name:'NoAPI'};
+ let stream;
+ try{stream=await withTimeout(navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:720}},audio:false}),20000,'Timeout');}
+ catch(e){if(e&&e.name==='OverconstrainedError'){stream=await withTimeout(navigator.mediaDevices.getUserMedia({video:true,audio:false}),20000,'Timeout');}else throw e;}
+ video.setAttribute('playsinline','');video.setAttribute('autoplay','');video.muted=true;
+ video.srcObject=stream;
+ try{await withTimeout(video.play(),5000,'PlayTimeout');}catch(e){/* some phones resolve play late; frames still arrive */}
+ const t0=performance.now();
+ while(!(video.videoWidth>0&&video.readyState>=2)){
+  if(performance.now()-t0>8000)throw {name:'NoFrames'};
+  await new Promise(r=>setTimeout(r,100));
+ }
+}
+function camErr(e){
+ const n=e&&e.name;
+ if(n==='NotAllowedError'||n==='SecurityError')return 'لم يتم السماح باستخدام الكاميرا.\nاسمح بالكاميرا من أيقونة القفل بجانب العنوان ثم أعد المحاولة.';
+ if(n==='NotFoundError'||n==='OverconstrainedError')return 'لم يتم العثور على كاميرا في هذا الجهاز.';
+ if(n==='NotReadableError')return 'الكاميرا مستخدمة الآن في تطبيق آخر. أغلقه ثم أعد المحاولة.';
+ if(n==='Framed')return 'الصفحة مفتوحة داخل معاينة أو تطبيق آخر، وهذا يمنع الكاميرا.\nافتح الرابط مباشرة في Chrome (أندرويد) أو Safari (آيفون).';
+ if(n==='Insecure')return 'الكاميرا لا تعمل عند فتح الملف من التنزيلات على الجوال.\nافتحه من رابط يبدأ بـ https.';
+ if(n==='Timeout')return 'لم يظهر طلب إذن الكاميرا أو لم يُرد عليه.\nافتح الرابط في Chrome أو Safari مباشرة (ليس من داخل واتساب أو تطبيق الملفات)، ثم اسمح بالكاميرا.';
+ if(n==='NoFrames')return 'تم السماح بالكاميرا لكن لم تصل صورة منها.\nأغلق أي تطبيق يستخدم الكاميرا ثم أعد المحاولة.';
+ if(n==='NoAPI')return 'هذا المتصفح لا يتيح الكاميرا هنا.\nنزّل الملف وافتحه في Google Chrome.';
+ return 'تعذّر تشغيل الكاميرا: '+(e&&e.message||n||e);
+}
+$('startBtn').onclick=async()=>{
+ $('startBtn').disabled=true; setMsg('جاري تشغيل الكاميرا…');
+ try{await startCamera();}catch(e){return showErr(camErr(e));}
+ setMsg('جاري تحميل نماذج الذكاء الاصطناعي… قد يستغرق ذلك لحظات');
+ try{await modelsPromise;}catch(e){return showErr('تعذّر تحميل نماذج التتبع. تأكد من اتصال الإنترنت ثم أعد المحاولة.\n'+(e&&e.message||e));}
+ try{await document.fonts.load('700 20px Tajawal');}catch(e){}
+ $('overlay').style.display='none'; running=true;
+};
+
+/* ---------- detection ---------- */
+function detFace(t){
+ if(!faceLM)return; const t0=performance.now();
+ const r=faceLM.detectForVideo(video,t);
+ if(r.faceLandmarks&&r.faceLandmarks.length){
+  const F=st.face; F.pts=F.f.f(r.faceLandmarks[0],t); F.seen=t;
+  const bs=r.faceBlendshapes&&r.faceBlendshapes[0]&&r.faceBlendshapes[0].categories;
+  if(bs){const j=bs.find(c=>c.categoryName==='jawOpen');if(j)F.jaw+=(j.score-F.jaw)*.5;}
+  F.mat=r.facialTransformationMatrixes&&r.facialTransformationMatrixes[0]?r.facialTransformationMatrixes[0].data:null;
+ }
+ cost.f=cost.f*.9+(performance.now()-t0)*.1;
+}
+function detHands(t){
+ if(!handLM)return; const t0=performance.now();
+ const r=handLM.detectForVideo(video,t); const L=r.landmarks||[];
+ const hs=st.hands;
+ const c=(h,l)=>(h.pts&&t-h.seen<600)?Math.hypot(h.pts[0]-l[0].x,h.pts[1]-l[0].y):.5;
+ const asg=(i,l)=>{const h=hs[i];if(h.pts&&t-h.seen>600)h.f.reset();h.pts=h.f.f(l,t);h.seen=t;};
+ if(L.length===1){asg(c(hs[0],L[0])<=c(hs[1],L[0])?0:1,L[0]);}
+ else if(L.length>=2){const a=c(hs[0],L[0])+c(hs[1],L[1]),b=c(hs[0],L[1])+c(hs[1],L[0]);if(a<=b){asg(0,L[0]);asg(1,L[1]);}else{asg(0,L[1]);asg(1,L[0]);}}
+ cost.h=cost.h*.9+(performance.now()-t0)*.1;
+}
+function detPose(t){
+ if(!poseLM)return; const t0=performance.now();
+ const r=poseLM.detectForVideo(video,t); const l=r.landmarks&&r.landmarks[0];
+ if(l){const P=st.pose;P.pts=P.f.f(l,t);for(let i=0;i<33;i++)P.vis[i]+=((l[i].visibility==null?1:l[i].visibility)-P.vis[i])*.35;P.seen=t;}
+ cost.p=cost.p*.9+(performance.now()-t0)*.1;
+}
+function runDetect(){
+ const total=cost.f+cost.h+cost.p;
+ heavy=heavy?total>16:total>26;
+ if(!heavy){detHands(performance.now());detFace(performance.now());detPose(performance.now());}
+ else{const k=['h','f','h','p'][slot++%4];const t=performance.now();if(k==='h')detHands(t);else if(k==='f')detFace(t);else detPose(t);}
+}
+function updateAlphas(now,dt){
+ const k=Math.min(1,dt/1000*6);
+ const up=(o,lim)=>{o.a+=((now-o.seen<lim?1:0)-o.a)*k;};
+ up(st.face,heavy?400:250); st.hands.forEach(h=>up(h,heavy?350:220)); up(st.pose,heavy?500:300);
+}
+
+/* ---------- drawing helpers ---------- */
+function smoothPath(c,pts,closed=true){
+ const n=pts.length;if(n<2)return;c.moveTo(pts[0][0],pts[0][1]);
+ const N=closed?n:n-1;
+ for(let i=0;i<N;i++){
+  const p1=pts[i],p2=pts[(i+1)%n];
+  const p0=closed?pts[(i-1+n)%n]:pts[Math.max(i-1,0)], p3=closed?pts[(i+2)%n]:pts[Math.min(i+2,n-1)];
+  c.bezierCurveTo(p1[0]+(p2[0]-p0[0])/6,p1[1]+(p2[1]-p0[1])/6,p2[0]-(p3[0]-p1[0])/6,p2[1]-(p3[1]-p1[1])/6,p2[0],p2[1]);
+ }
+ if(closed)c.closePath();
+}
+function polyPath(c,pts){c.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)c.lineTo(pts[i][0],pts[i][1]);c.closePath();}
+function roundPoly(c,pts,r){const n=pts.length;const m0=mid(pts[n-1],pts[0]);c.moveTo(m0[0],m0[1]);for(let i=0;i<n;i++){const p=pts[i],m=mid(p,pts[(i+1)%n]);c.arcTo(p[0],p[1],m[0],m[1],r);}c.closePath();}
+function bonePath(c,a,b,w,r1,r2){
+ const L=dist(a,b);if(L<2)return;
+ const d=[(b[0]-a[0])/L,(b[1]-a[1])/L],n=[-d[1],d[0]];
+ r1=Math.min(r1,L*.3);r2=Math.min(r2,L*.3);const hw=Math.min(w/2,r1,r2);
+ const pt=(s,t)=>[a[0]+d[0]*s+n[0]*t,a[1]+d[1]*s+n[1]*t];
+ const ang=Math.atan2(d[1],d[0]);const ca=pt(r1,0),cb=pt(L-r2,0);
+ let p=pt(r1,r1);c.moveTo(p[0],p[1]);
+ let q=pt(L*.22,hw),k=pt(L*.14,hw);c.quadraticCurveTo(k[0],k[1],q[0],q[1]);
+ q=pt(L*.78,hw);c.lineTo(q[0],q[1]);
+ k=pt(L*.86,hw);q=pt(L-r2,r2);c.quadraticCurveTo(k[0],k[1],q[0],q[1]);
+ c.arc(cb[0],cb[1],r2,ang+Math.PI/2,ang-Math.PI/2,true);
+ k=pt(L*.86,-hw);q=pt(L*.78,-hw);c.quadraticCurveTo(k[0],k[1],q[0],q[1]);
+ q=pt(L*.22,-hw);c.lineTo(q[0],q[1]);
+ k=pt(L*.14,-hw);q=pt(r1,-r1);c.quadraticCurveTo(k[0],k[1],q[0],q[1]);
+ c.arc(ca[0],ca[1],r1,ang-Math.PI/2,ang-Math.PI*1.5,true);
+ c.closePath();
+}
+function fillStroke(c,fill,edge,ew){c.fillStyle=fill;c.fill();if(edge){c.lineWidth=ew;c.strokeStyle=edge;c.stroke();}}
+function drawBone(c,P,a,b,w,r1,r2,ew,gap=.04){const a2=lerp(a,b,gap),b2=lerp(b,a,gap);c.beginPath();bonePath(c,a2,b2,w,r1,r2);fillStroke(c,P.boneFill,P.boneEdge,ew);}
+function band(c,P,pathFn,w,ew){c.beginPath();pathFn(c);c.lineCap='round';c.lineJoin='round';
+ if(P.xray){c.strokeStyle='rgba(110,145,195,0.45)';c.lineWidth=w;c.stroke();c.strokeStyle='rgba(205,228,255,0.45)';c.lineWidth=Math.max(1,w*.35);c.stroke();}
+ else{c.strokeStyle=P.boneEdge;c.lineWidth=w;c.stroke();c.strokeStyle=P.boneFill;c.lineWidth=Math.max(1,w-2*ew);c.stroke();}}
+function ellPoly(cen,ax,ay,rx,ry,t0,t1,n){const o=[];for(let k=0;k<=n;k++){const t=t0+(t1-t0)*k/n;o.push(add(cen,add(mul(ax,Math.cos(t)*rx),mul(ay,Math.sin(t)*ry))));}return o;}
+function linePath(pts){return c=>{c.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)c.lineTo(pts[i][0],pts[i][1]);};}
+function curvePath(pts){return c=>smoothPath(c,pts,false);}
+function wavy(pts,amp,freq){const o=[];for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1],n=prp(nrm(sub(b,a)));for(let k=0;k<6;k++){const t=k/6;o.push(add(lerp(a,b,t),mul(n,Math.sin((i*6+k)*freq)*amp)));}}o.push(pts[pts.length-1]);return o;}
+function vessel(c,P,pts,w){c.beginPath();smoothPath(c,pts,false);c.lineCap='round';c.lineJoin='round';c.strokeStyle=P.art;c.lineWidth=w;c.stroke();}
+function segsOf(pts,r){const o=[];for(let i=0;i<pts.length-1;i++)o.push({t:'seg',a:pts[i],b:pts[i+1],r});return o;}
+
+/* ---------- HEAD ---------- */
+function headGeom(){
+ const raw=st.face.pts,n=raw.length/3,FP=new Array(n);
+ for(let i=0;i<n;i++)FP[i]=mp(raw[i*3],raw[i*3+1]);
+ let A=FP[234],B=FP[454],top=FP[10],chin=FP[152];
+ const sx=nrm(sub(B,A)),up=nrm(sub(top,chin));
+ let faceW=dist(A,B),faceH=dist(top,chin),c=mid(A,B);
+ const yawS=clamp((dot(sub(FP[1],A),sx)/faceW-.5)*2.4,-1,1);
+ const k=S.size,off=add(mul(up,S.ud*faceH*.4),mul(sx,yawS*S.fb*faceW*.5));
+ if(k!==1||S.ud||S.fb)for(let i=0;i<n;i++)FP[i]=add(add(c,mul(sub(FP[i],c),k)),off);
+ A=FP[234];B=FP[454];top=FP[10];chin=FP[152];faceW*=k;faceH*=k;c=mid(A,B);
+ const base=lerp(c,top,.22);
+ const vertex=add(top,mul(up,.30*faceH));
+ const ce=sub(base,mul(sx,yawS*.10*faceW));
+ const rx=.54*faceW,ry=dist(vertex,base);
+ const E=(t,s=1)=>add(ce,add(mul(sx,Math.cos(t)*rx*s),mul(up,Math.sin(t)*ry*s)));
+ const sh=(p,f=.95)=>add(c,mul(sub(p,c),f));
+ const eye=(o,i,lidT,lidB)=>{const O=FP[o],I=FP[i],ew=dist(O,I),ec=mid(O,I);
+  return{O,I,ec,eyeW:ew,cen:add(ec,mul(up,.10*ew)),rx:.80*ew,ry:.66*ew,out:nrm(sub(O,I)),open:dist(FP[lidT],FP[lidB])/ew};};
+ const eA=eye(33,133,159,145),eB=eye(263,362,386,374);
+ const roll=Math.atan2(sx[1],sx[0]);
+ const gb=bbox([E(Math.PI),E(0),E(Math.PI/2),chin,A,B]);
+ return{FP,A,B,top,chin,sx,up,faceW,faceH,c,yawS,ce,rx,ry,E,sh,eA,eB,roll,gb,jaw:st.face.jaw};
+}
+function ellipseSub(c,cen,rx,ry,roll){c.moveTo(cen[0]+Math.cos(roll)*rx,cen[1]+Math.sin(roll)*rx);c.ellipse(cen[0],cen[1],rx,ry,roll,0,Math.PI*2);}
+
+function drawHead(c,P,G,alpha){
+ const{FP,sx,up,faceW,faceH,E,sh,eA,eB,roll,gb}=G;const dn=mul(up,-1);
+ const ew=Math.max(1,faceW*.008),side=p=>p[0]<gb.cx?'L':'R',own='face';
+ c.globalAlpha=alpha;
+ // nasal aperture
+ const nTop=lerp(FP[195],FP[5],.35),nBot=add(FP[2],mul(up,.03*faceW));
+ const nA=lerp(FP[1],FP[129],.8),nB=lerp(FP[1],FP[358],.8);
+ const nasal=[nTop,add(lerp(nTop,nB,.5),mul(sx,.012*faceW)),lerp(nB,nBot,.3),nBot,lerp(nA,nBot,.3),sub(lerp(nTop,nA,.5),mul(sx,.012*faceW))];
+ // skull path
+ const skullPath=cc=>{const N=30;for(let k=0;k<=N;k++){const t=Math.PI+.3-(Math.PI+.6)*k/N,p=E(t);k?cc.lineTo(p[0],p[1]):cc.moveTo(p[0],p[1]);}for(const i of LOWER_B2A){const p=sh(FP[i]);cc.lineTo(p[0],p[1]);}cc.closePath();};
+ // teeth lines
+ const cA=FP[78],cB=FP[308],mw=dist(cA,cB),along=nrm(sub(cB,cA));
+ const lipLine=(midIdx)=>{const off=sub(FP[midIdx],mid(cA,cB));return u=>add(lerp(cA,cB,u),mul(off,Math.max(0,4*u*(1-u))));};
+ const upL=lipLine(13),loL=lipLine(14);
+ // mandible polygon
+ const condA=sh(lerp(FP[93],FP[234],.25)),condB=sh(lerp(FP[323],FP[454],.25));
+ const corA=add(lerp(condA,FP[61],.35),mul(up,.02*faceW)),corB=add(lerp(condB,FP[291],.35),mul(up,.02*faceW));
+ const alv=[1.2,1,.5,0,-.2].map(u=>add(loL(u),mul(dn,.05*faceW)));
+ const mand=[condA,...JAW_A2B.map(i=>sh(FP[i])),condB,corB,...alv,corA];
+ if(S.L.skull){
+  c.beginPath();skullPath(c);ellipseSub(c,eA.cen,eA.rx,eA.ry,roll);ellipseSub(c,eB.cen,eB.rx,eB.ry,roll);smoothPath(c,nasal,true);
+  c.fillStyle=P.skullFill;c.fill('evenodd');
+ }
+ // ---- brain ----
+ if(S.L.brain){
+  const bce=add(G.ce,mul(up,.06*faceH)),brx=G.rx*.86,bry=G.ry*.80;
+  const BE=(t)=>add(bce,add(mul(sx,Math.cos(t)*brx),mul(up,Math.sin(t)*bry)));
+  const rz=i=>add(FP[i],mul(up,.025*faceW));
+  const pts=ellPoly(bce,sx,up,brx,bry,Math.PI+.35,-.35,30);
+  const bottom=[...[300,334,336].map(rz),add(FP[9],mul(up,.035*faceW)),...[107,105,70].map(rz)];
+  const brainPath=cc=>{cc.moveTo(pts[0][0],pts[0][1]);for(const p of pts)cc.lineTo(p[0],p[1]);for(const p of bottom)cc.lineTo(p[0],p[1]);cc.closePath();};
+  c.beginPath();brainPath(c);c.fillStyle=P.brainFill;c.fill();
+  c.save();c.beginPath();brainPath(c);c.clip();
+  c.strokeStyle=P.brainLine;c.lineWidth=Math.max(1,faceW*.007);c.lineCap='round';
+  c.beginPath();for(const g of GYRI){const w=g.map(q=>add(bce,add(mul(sx,q[0]*brx),mul(up,q[1]*bry))));smoothPath(c,w,false);}c.stroke();
+  c.lineWidth=Math.max(1.5,faceW*.012);c.beginPath();const f0=add(FP[9],mul(up,.04*faceW)),f1=BE(Math.PI/2);c.moveTo(f0[0],f0[1]);c.lineTo(f1[0],f1[1]);c.stroke();
+  for(const s of[-1,1]){const a=add(bce,add(mul(sx,s*.55*brx),mul(up,-.40*bry))),b=add(bce,add(mul(sx,s*.97*brx),mul(up,-.12*bry)));c.beginPath();c.moveTo(a[0],a[1]);c.quadraticCurveTo(...add(mid(a,b),mul(up,.08*bry)),b[0],b[1]);c.stroke();}
+  c.restore();
+  c.beginPath();brainPath(c);c.strokeStyle=P.brainLine;c.lineWidth=Math.max(1,faceW*.01);c.stroke();
+  const lobe=(id,u,v,ru,rv,pri,lab)=>{const cen=add(bce,add(mul(sx,u*brx),mul(up,v*bry)));addPart(id,own,[{t:'ell',c:cen,ax:sx,ay:up,rx:ru*brx,ry:rv*bry}],pri);if(lab)addLabel(id,cen,side(cen),gb,own);};
+  lobe('frontal',.25,.2,.62,.5,.35,1);lobe('parietal',-.15,.85,.55,.18,.3,1);
+  lobe('temporal',-.8,-.22,.2,.3,.25,1);lobe('temporal',.8,-.22,.2,.3,.25,0);
+ }
+ if(S.L.skull){
+  c.beginPath();skullPath(c);c.strokeStyle=P.boneEdge;c.lineWidth=ew*1.4;c.stroke();
+  const inner=ellPoly(G.ce,sx,up,G.rx*.93,G.ry*.93,Math.PI+.15,-.15,26);c.beginPath();smoothPath(c,inner,false);c.strokeStyle=P.edgeFaint;c.lineWidth=ew;c.stroke();
+  for(const e of[eA,eB]){c.beginPath();ellipseSub(c,e.cen,e.rx,e.ry,roll);c.strokeStyle=P.boneEdge;c.lineWidth=faceW*.018;c.stroke();}
+  c.beginPath();smoothPath(c,nasal,true);c.strokeStyle=P.boneEdge;c.lineWidth=ew;c.stroke();
+  // nasal bones
+  const nas=FP[168],ne=lerp(FP[195],FP[5],.3);
+  const nb=[add(nas,mul(sx,-.03*faceW)),add(nas,mul(sx,.03*faceW)),add(ne,mul(sx,.055*faceW)),add(ne,mul(sx,-.055*faceW))];
+  c.beginPath();polyPath(c,nb);fillStroke(c,P.boneFill,P.boneEdge,ew);
+  addPart('nasal',own,[{t:'poly',pts:nb}],0);addLabel('nasal',mid(nas,ne),side(add(mid(nas,ne),mul(sx,-1))),gb,own);
+  // zygomatic arches + maxilla crest
+  const zyg=[];
+  for(const[e,cheek,ear,ear2,low,lowC]of[[eA,116,234,93,205,61],[eB,345,454,323,425,291]]){
+   const st0=add(e.ec,add(mul(e.out,.62*e.eyeW),mul(dn,.42*e.eyeW)));
+   const arch=[st0,sh(FP[cheek],.97),sh(lerp(FP[ear],FP[ear2],.4),.97)];
+   band(c,P,curvePath(arch),faceW*.04,ew);zyg.push(arch);
+   const crest=[sh(FP[cheek],.97),sh(FP[low],.97),lerp(FP[lowC],FP[low],.5)];
+   band(c,P,curvePath(crest),faceW*.022,ew);
+   addPart('maxilla',own,[{t:'poly',pts:[add(e.ec,mul(dn,.5*e.eyeW)),FP[cheek],crest[2],upL(e===eA?0:1),lerp(FP[1],FP[e===eA?129:358],.9)]}],.2);
+  }
+  addPart('zygoma',own,[...segsOf(zyg[0],faceW*.05),...segsOf(zyg[1],faceW*.05)],.1);addLabel('zygoma',zyg[1][1],side(zyg[1][1]),gb,own);
+  addPart('orbit',own,[{t:'ell',c:eA.cen,ax:sx,ay:up,rx:eA.rx*1.1,ry:eA.ry*1.1},{t:'ell',c:eB.cen,ax:sx,ay:up,rx:eB.rx*1.1,ry:eB.ry*1.1}],.12);
+  addLabel('orbit',add(eA.cen,mul(up,eA.ry)),side(eA.cen),gb,own);
+  // mandible
+  c.beginPath();smoothPath(c,mand,true);fillStroke(c,P.boneFill,P.boneEdge,ew*1.2);
+  addPart('mandible',own,[{t:'poly',pts:mand}],.25);const mAnch=sh(lerp(FP[152],FP[397],.55));addLabel('mandible',mAnch,side(mAnch),gb,own);
+  // teeth
+  const tw=[8.5,6.5,5.5,4.2,4.2,3.6,3,2.4],bw=[5.4,5.9,6,4.4,4.4,3.8,3.2,2.6],hf=[1,.95,1.15,.85,.85,.8,.75,.7];
+  const teethRow=(line,widths,dirv,baseH)=>{const sum=widths.reduce((a,b)=>a+b,0),sc=(mw*.68)/sum;
+   for(const s of[-1,1]){let acc=0;for(let i=0;i<8;i++){const w=widths[i]*sc,u=.5+s*(acc+w/2)/mw;acc+=w;const q=line(u),h=baseH*hf[i];
+    const P6=[add(q,mul(along,-w*.46)),add(q,mul(along,w*.46)),add(add(q,mul(along,w*.48)),mul(dirv,h*.45)),add(add(q,mul(along,w*.14)),mul(dirv,h)),add(add(q,mul(along,-w*.14)),mul(dirv,h)),add(add(q,mul(along,-w*.48)),mul(dirv,h*.45))];
+    c.beginPath();polyPath(c,P6);fillStroke(c,P.tooth,P.toothEdge,Math.max(.8,ew*.6));}}};
+  c.lineJoin='round';teethRow(upL,tw,up,.16*faceW);teethRow(loL,bw,dn,.15*faceW);
+  const tb=[add(upL(-.2),mul(up,.16*faceW)),add(upL(1.2),mul(up,.16*faceW)),add(loL(1.2),mul(dn,.15*faceW)),add(loL(-.2),mul(dn,.15*faceW))];
+  addPart('teeth',own,[{t:'poly',pts:tb}],.05);addLabel('teeth',upL(.22),side(upL(.22)),gb,own);
+  if(G.jaw>.25){for(const cd of[condA,condB]){c.beginPath();c.arc(cd[0],cd[1],faceW*.03,0,7);c.strokeStyle=P.boneEdge;c.lineWidth=ew;c.stroke();}
+   addPart('tmj',own,[{t:'circ',c:condA,r:faceW*.05},{t:'circ',c:condB,r:faceW*.05}],0);addLabel('tmj',condB,side(condB),gb,own);}
+  const dome=ellPoly(G.ce,sx,up,G.rx,G.ry,Math.PI+.2,-.2,20);addPart('skull',own,[{t:'poly',pts:dome}],.5);
+  const sk=E(.9);addLabel('skull',sk,side(sk),gb,own);
+ }
+ // eyes
+ if(S.L.eyes){
+  const irises=[468,473].filter(i=>FP[i]).map(i=>({c:FP[i],r:FP[i+1]?dist(FP[i],FP[i+1]):0}));
+  for(const e of[eA,eB]){
+   c.beginPath();c.arc(e.ec[0],e.ec[1],e.eyeW*.42,0,7);fillStroke(c,P.eyeFill,P.eyeLine,ew);
+   let ir=null,bd=1e9;for(const q of irises){const d=dist(q.c,e.ec);if(d<bd){bd=d;ir=q;}}
+   if(e.open>.12&&ir&&bd<e.eyeW*.6){const r=Math.max(ir.r,e.eyeW*.17);c.beginPath();c.arc(ir.c[0],ir.c[1],r,0,7);c.strokeStyle=P.iris;c.lineWidth=Math.max(1.2,r*.35);c.stroke();
+    c.beginPath();c.arc(ir.c[0],ir.c[1],r*.4,0,7);c.fillStyle=P.xray?'rgba(10,20,40,0.6)':'#111';if(!P.xray)c.fill();}
+   else{c.beginPath();c.moveTo(e.O[0],e.O[1]);c.lineTo(e.I[0],e.I[1]);c.strokeStyle=P.eyeLine;c.lineWidth=ew*1.5;c.stroke();}
+  }
+  addPart('eye',own,[{t:'circ',c:eA.ec,r:eA.eyeW*.42},{t:'circ',c:eB.ec,r:eB.eyeW*.42}],0);
+  addLabel('eye',add(eB.ec,mul(eB.out,eB.eyeW*.4)),side(eB.ec),gb,own);
+ }
+ if(S.L.muscles)drawFaceMuscles(c,P,G,ew,side);
+ if(S.L.vessels)drawHeadVessels(c,P,G,side);
+ if(S.L.outline){c.save();c.setLineDash([faceW*.03,faceW*.02]);c.strokeStyle=P.outline;c.lineWidth=Math.max(1.2,faceW*.008);
+  c.beginPath();smoothPath(c,FACE_OVAL.map(i=>FP[i]),true);c.stroke();c.beginPath();smoothPath(c,ellPoly(G.ce,sx,up,G.rx*1.04,G.ry*1.04,Math.PI,0,24),false);c.stroke();c.restore();}
+}
+
+function musShape(c,P,pts,closed,ew){c.beginPath();smoothPath(c,pts,closed);fillStroke(c,P.musFill,P.musLine,ew);}
+function fibers(c,P,a0,a1,b0,b1,n,w){c.beginPath();for(let i=0;i<=n;i++){const t=i/n,a=lerp(a0,a1,t),b=lerp(b0,b1,t);c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);}c.strokeStyle=P.musLine;c.lineWidth=w;c.stroke();}
+function drawFaceMuscles(c,P,G,ew,side){
+ const{FP,sx,up,faceW,faceH,E,sh,eA,eB,roll,gb}=G,own='face',dn=mul(up,-1);
+ // frontalis
+ for(const[br,lab]of[[BROW_A,0],[BROW_B,1]]){
+  const lo=br.map(i=>add(FP[i],mul(up,.02*faceW))),U=mul(up,.30*faceH),hi=lo.map(p=>add(p,U)).reverse();
+  musShape(c,P,[...lo,...hi],true,ew);fibers(c,P,lo[0],lo[4],add(lo[0],U),add(lo[4],U),6,Math.max(1,ew*.6));
+  addPart('frontalis',own,[{t:'poly',pts:[...lo,...hi]}],.3);if(lab)addLabel('frontalis',add(lo[2],mul(U,.6)),'R'===side(lo[2])?'R':'L',gb,own);
+ }
+ // orbicularis oculi
+ for(const e of[eA,eB]){c.beginPath();ellipseSub(c,e.cen,e.rx*1.22,e.ry*1.28,roll);c.strokeStyle=P.musFill;c.lineWidth=e.eyeW*.32;c.stroke();
+  c.beginPath();ellipseSub(c,e.cen,e.rx*1.36,e.ry*1.44,roll);ellipseSub(c,e.cen,e.rx*1.08,e.ry*1.12,roll);c.strokeStyle=P.musLine;c.lineWidth=Math.max(1,ew*.6);c.stroke();}
+ addPart('orbOculi',own,[{t:'ell',c:eA.cen,ax:sx,ay:up,rx:eA.rx*1.45,ry:eA.ry*1.5},{t:'ell',c:eB.cen,ax:sx,ay:up,rx:eB.rx*1.45,ry:eB.ry*1.5}],.2);
+ addLabel('orbOculi',add(eA.cen,mul(sx,-eA.rx*1.3)),side(eA.cen),gb,own);
+ // orbicularis oris
+ const mc=mid(FP[13],FP[14]),lips=LIPS_OUT.map(i=>add(mc,mul(sub(FP[i],mc),1.12)));
+ c.beginPath();smoothPath(c,lips,true);c.strokeStyle=P.musFill;c.lineWidth=faceW*.06;c.stroke();c.strokeStyle=P.musLine;c.lineWidth=Math.max(1,ew*.6);c.stroke();
+ addPart('orbOris',own,[{t:'poly',pts:LIPS_OUT.map(i=>add(mc,mul(sub(FP[i],mc),1.35)))}],.1);addLabel('orbOris',lips[13],side(lips[13]),gb,own);
+ // zygomaticus major, masseter, temporalis
+ const mus=[];
+ for(const[cheek,ear,ear2,corner,angle,front,s]of[[116,234,93,61,172,136,-1],[345,454,323,291,397,365,1]]){
+  const o=lerp(FP[ear],FP[cheek],.55),ins=lerp(FP[corner],FP[cheek],.06);
+  c.beginPath();c.moveTo(o[0],o[1]);c.lineTo(ins[0],ins[1]);c.lineCap='round';c.strokeStyle=P.musFill;c.lineWidth=faceW*.045;c.stroke();c.strokeStyle=P.musLine;c.lineWidth=Math.max(1,ew*.5);c.stroke();
+  const ms=[sh(lerp(FP[ear2],FP[cheek],.3)),sh(lerp(FP[ear2],FP[cheek],.65)),sh(FP[front]),sh(FP[angle])];
+  c.beginPath();polyPath(c,ms);fillStroke(c,P.musFill,P.musLine,ew*.7);fibers(c,P,ms[0],ms[1],ms[3],ms[2],5,Math.max(1,ew*.5));
+  const apex=sh(lerp(FP[ear2],FP[cheek],.5)),th0=s<0?Math.PI+.08:-.08,th1=s<0?Math.PI-.75:.75;
+  const fan=[apex,...ellPoly(G.ce,sx,up,G.rx*.98,G.ry*.98,th0,th1,8)];
+  c.beginPath();polyPath(c,fan);fillStroke(c,P.musFill,P.musLine,ew*.6);
+  c.beginPath();for(let k=1;k<fan.length;k+=2){c.moveTo(apex[0],apex[1]);c.lineTo(fan[k][0],fan[k][1]);}c.strokeStyle=P.musLine;c.lineWidth=Math.max(1,ew*.5);c.stroke();
+  mus.push({o,ins,ms,fan});
+ }
+ addPart('zygMajor',own,[{t:'seg',a:mus[0].o,b:mus[0].ins,r:faceW*.04},{t:'seg',a:mus[1].o,b:mus[1].ins,r:faceW*.04}],.05);addLabel('zygMajor',mid(mus[1].o,mus[1].ins),side(mus[1].o),gb,own);
+ addPart('masseter',own,[{t:'poly',pts:mus[0].ms},{t:'poly',pts:mus[1].ms}],.1);addLabel('masseter',mid(mus[0].ms[0],mus[0].ms[2]),side(mus[0].ms[0]),gb,own);
+ addPart('temporalis',own,[{t:'poly',pts:mus[0].fan},{t:'poly',pts:mus[1].fan}],.2);addLabel('temporalis',mus[0].fan[4],side(mus[0].fan[4]),gb,own);
+}
+function drawHeadVessels(c,P,G,side){
+ const{FP,sx,up,faceW,E,eA,eB,gb}=G,own='face',w=Math.max(1.5,faceW*.012),amp=faceW*.006;
+ const sta=[],fa=[];
+ for(const[s,ear,ear2,jawA,jawB,corner,ala,inner]of[[-1,132,93,172,150,61,129,133],[1,361,323,397,379,291,358,362]]){
+  const th=t=>s<0?Math.PI-t:t;
+  const base=lerp(FP[ear],FP[ear2],.6),temple=E(th(.15),.98);
+  const trunk=[base,temple],fr=[temple,E(th(.55),.93),E(th(.85),.86)],pa=[temple,E(th(.45),1.0),E(th(.72),1.02)];
+  for(const p of[trunk,fr,pa])vessel(c,P,wavy(p,amp,1.3),w);
+  sta.push(...segsOf(trunk,faceW*.03),...segsOf(fr,faceW*.03));
+  const j=lerp(FP[jawA],FP[jawB],.55),out=mul(sx,s*.03*faceW);
+  const fpth=[j,add(lerp(j,FP[corner],.6),out),add(FP[corner],out),add(FP[ala],mul(sx,s*.02*faceW)),lerp(FP[ala],FP[inner],.75)];
+  vessel(c,P,wavy(fpth,amp,1.6),w);fa.push(...segsOf(fpth,faceW*.03));
+ }
+ addPart('stArtery',own,sta,0);addPart('facialArtery',own,fa,0);
+ const s1=sta[1].b,f1=fa[2].a;addLabel('stArtery',s1,side(s1),gb,own);addLabel('facialArtery',f1,side(f1),gb,own);
+}
+
+/* ---------- BODY ---------- */
+function poseGeom(F){
+ const r=st.pose.pts,vis=st.pose.vis;
+ const Pp=i=>mp(r[i*3],r[i*3+1]),V=i=>vis[i];
+ const SL=Pp(11),SR=Pp(12),X=mul(sub(SL,SR),.5),u=len(X)*2||1,midS=mid(SL,SR);
+ let dn=nrm([X[1],-X[0]]);const ref=F?F.c:Pp(0);if(dot(dn,sub(ref,midS))>0)dn=mul(dn,-1);
+ const hipV=Math.min(V(23),V(24)),hipsOK=hipV>.55;
+ let Y=mul(dn,u*1.35);
+ if(hipsOK){const ry=sub(mid(Pp(23),Pp(24)),midS);if(len(ry)>u*.6&&dot(ry,dn)>0)Y=ry;}
+ const T=(a,b)=>[midS[0]+X[0]*a+Y[0]*b,midS[1]+X[1]*a+Y[1]*b];
+ const HL=hipsOK?Pp(23):T(.48,1),HR=hipsOK?Pp(24):T(-.48,1),midH=mid(HL,HR),XH=mul(sub(HL,HR),.5);
+ const Ph=(a,b)=>[midH[0]+XH[0]*a+Y[0]*b,midH[1]+XH[1]*a+Y[1]*b];
+ const pa=st.pose.a,ok=v=>clamp((v-.45)/.3,0,1)*pa;
+ const la=(...ids)=>ok(Math.min(...ids.map(V)));
+ const tb=bbox([T(-1,-.05),T(1,-.05),T(-.8,1),T(.8,1)]);
+ return{Pp,V,SL,SR,X,Y,u,midS,T,Ph,HL,HR,midH,hipsOK,la,tb,torsoA:ok(Math.min(V(11),V(12))),hipA:hipsOK?ok(hipV):0};
+}
+const AW=[.36,.5,.6,.67,.72,.76,.78,.79,.78,.75,.7,.6];
+function drawBodyBack(c,P,B,F){
+ const{T,u,Y}=B,ew=Math.max(1,u*.004),own='body';c.globalAlpha=B.torsoA;if(B.torsoA<.01)return;
+ for(const s of[1,-1]){const sc=[T(s*.95,0),T(s*.99,.08),T(s*.62,.42),T(s*.42,.3),T(s*.43,.02)];c.beginPath();smoothPath(c,sc,true);fillStroke(c,P.boneFaint,P.edgeFaint,ew);}
+ const top=F?mid(F.FP[13],F.FP[14]):mid(B.Pp(9),B.Pp(10)),c7=T(0,-.05);
+ const vb=(p,d,hw,hh,proc)=>{const n=prp(d),q=(s,t)=>[p[0]+d[0]*s+n[0]*t,p[1]+d[1]*s+n[1]*t];c.beginPath();roundPoly(c,[q(-hh,-hw),q(-hh,hw),q(hh,hw),q(hh,-hw)],Math.min(hw,hh)*.45);fillStroke(c,P.boneFill,P.boneEdge,ew);
+  if(proc){c.beginPath();const a=q(0,-hw),b=q(0,-hw*proc),a2=q(0,hw),b2=q(0,hw*proc);c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.moveTo(a2[0],a2[1]);c.lineTo(b2[0],b2[1]);c.strokeStyle=P.boneEdge;c.lineWidth=Math.max(1,hh*.5);c.stroke();}};
+ const sp=[];
+ const run=(a,b,n,hw0,hw1,proc)=>{const d=nrm(sub(b,a)),L=dist(a,b);for(let k=0;k<n;k++){const p=lerp(a,b,(k+.5)/n);vb(p,d,u*(hw0+(hw1-hw0)*k/Math.max(1,n-1)),L/n*.36,proc);}sp.push(a,b);};
+ if(dist(top,c7)<u*1.2)run(top,c7,7,.03,.036,0);
+ run(T(0,-.02),T(0,.585),12,.04,.055,1.7);run(T(0,.6),T(0,.84),5,.065,.075,2);
+ addPart('spine',own,segsOf(sp,u*.08),.22);addLabel('spine',T(0,.72),'L',B.tb,own);
+}
+function drawOrgans(c,P,B){
+ const{T,u,X}=B,own='body',xl=len(X);c.globalAlpha=B.torsoA;if(B.torsoA<.01)return;
+ const ew=Math.max(1,u*.004),M=a=>a.map(q=>T(q[0],q[1]));
+ const org=(key,pts,closed=true)=>{const[f,s]=P.organ[key];c.beginPath();smoothPath(c,pts,closed);c.fillStyle=f;if(closed)c.fill();c.strokeStyle=s;c.lineWidth=ew*1.2;c.stroke();};
+ const line=(key,pts,w)=>{c.beginPath();smoothPath(c,pts,false);c.strokeStyle=P.organ[key][1];c.lineWidth=w;c.stroke();};
+ // kidneys (behind)
+ const kid=[];for(const[s,cb]of[[-1,.66],[1,.62]]){const pts=[];for(let k=0;k<20;k++){const t=k/20*6.283;let ra=.15;if(Math.cos(t)*-s>.7)ra*=.75;pts.push(T(s*.3+Math.cos(t)*ra,cb+Math.sin(t)*.11));}org('kidneys',pts);kid.push({t:'poly',pts});}
+ addPart('kidneys',own,kid,.25);addLabel('kidneys',T(.3,.62),'L',B.tb,own);
+ // lungs
+ const RL=M([[-.22,-.06],[-.42,.02],[-.58,.14],[-.66,.28],[-.69,.42],[-.66,.54],[-.5,.47],[-.3,.43],[-.12,.45],[-.1,.32],[-.12,.16],[-.15,.03]]);
+ const LL=M([[.22,-.06],[.42,.02],[.58,.14],[.66,.28],[.69,.42],[.67,.56],[.5,.5],[.32,.47],[.2,.46],[.24,.38],[.26,.28],[.14,.2],[.12,.1],[.15,.03]]);
+ org('lungs',RL);org('lungs',LL);
+ line('lungs',M([[-.64,.3],[-.4,.29],[-.12,.27]]),ew);line('lungs',M([[-.62,.18],[-.45,.33],[-.28,.44]]),ew);line('lungs',M([[.62,.16],[.45,.33],[.3,.47]]),ew);
+ addPart('lungs',own,[{t:'poly',pts:RL},{t:'poly',pts:LL}],.3);addLabel("lungs",T(-.45,.2),T(-.45,.2)[0]<B.tb.cx?"L":"R",B.tb,own);
+ // heart
+ const HT=M([[-.04,.17],[-.15,.2],[-.2,.3],[-.19,.4],[-.1,.46],[.1,.48],[.3,.46],[.4,.42],[.38,.33],[.28,.24],[.15,.18],[.05,.15]]);
+ org('heart',HT);line('heart',M([[.12,.2],[.2,.33],[.32,.45]]),ew);
+ addPart('heart',own,[{t:'poly',pts:HT}],.12);
+ // diaphragm, liver, stomach
+ line('diaphragm',M([[-.72,.55],[-.55,.45],[-.35,.42],[-.15,.45],[0,.47],[.15,.48],[.35,.45],[.55,.47],[.72,.57]]),u*.012);
+ const LV=M([[-.72,.5],[-.6,.45],[-.38,.43],[-.15,.46],[.05,.48],[.25,.49],[.38,.52],[.2,.57],[-.05,.6],[-.3,.64],[-.55,.67],[-.7,.63]]);
+ org('liver',LV);addPart('liver',own,[{t:'poly',pts:LV}],.2);
+ const STO=M([[.32,.5],[.45,.49],[.55,.53],[.58,.6],[.53,.68],[.4,.74],[.22,.74],[.08,.69],[0,.63],[.06,.6],[.16,.64],[.28,.63],[.36,.58],[.33,.53]]);
+ org('stomach',STO);addPart('stomach',own,[{t:'poly',pts:STO}],.18);
+ // intestines
+ const LI=M([[-.42,.98],[-.5,.88],[-.52,.76],[-.46,.68],[-.25,.72],[0,.75],[.25,.7],[.48,.64],[.55,.7],[.55,.85],[.45,.97],[.25,1],[.1,.98],[.02,1.05]]);
+ c.lineCap='round';c.lineJoin='round';
+ line('largeInt',LI,u*.11);c.beginPath();smoothPath(c,LI,false);c.strokeStyle=P.organ.largeInt[0];c.lineWidth=u*.08;c.stroke();
+ const SI=M(SMALLINT);line('smallInt',SI,u*.05);c.beginPath();smoothPath(c,SI,false);c.strokeStyle=P.organ.smallInt[0];c.lineWidth=u*.03;c.stroke();
+ addPart('largeInt',own,segsOf(LI,u*.06),.15);addPart('smallInt',own,[{t:'poly',pts:M([[-.34,.75],[.34,.75],[.34,.97],[-.34,.97]])}],.3);
+ const lab=(id,a,b)=>{const p=T(a,b);addLabel(id,p,p[0]<B.tb.cx?'L':'R',B.tb,own);};
+ lab('heart',.15,.36);lab('liver',-.45,.55);lab('stomach',.42,.6);lab('largeInt',-.5,.82);lab('smallInt',.15,.86);
+}
+function drawRibcage(c,P,B){
+ const{T,u}=B,own='body',ew=Math.max(1,u*.004);c.globalAlpha=B.torsoA;if(B.torsoA<.01)return;
+ const rw=u*.026,cart=[];
+ for(let i=1;i<=12;i++){const bi=-.005+(i-1)*.05,aw=AW[i-1];
+  for(const s of[-1,1]){
+   const S0=T(s*.05,bi),c1=T(s*aw*.55,bi-.07),c2=T(s*aw*1.0,bi-.04),Lp=T(s*aw,bi+.05);
+   if(i<=10){const be=bi+.06+i*.012,ae=i===1?.16:aw*.5,c3=T(s*aw*1.02,bi+.12),c4=T(s*aw*.8,be+.02),Ee=T(s*ae,be);
+    band(c,P,cc=>{cc.moveTo(S0[0],S0[1]);cc.bezierCurveTo(c1[0],c1[1],c2[0],c2[1],Lp[0],Lp[1]);cc.bezierCurveTo(c3[0],c3[1],c4[0],c4[1],Ee[0],Ee[1]);},rw,ew);
+    const sl=i===1?.04:.1+(i-2)*.045;const to=i<=7?T(s*.06,sl):T(s*(.12+.06*(i-7)),.36+.035*(i-7));cart.push([Ee,to]);}
+   else{const Ee=T(s*aw*.92,bi+.12);band(c,P,cc=>{cc.moveTo(S0[0],S0[1]);cc.bezierCurveTo(c1[0],c1[1],c2[0],c2[1],Lp[0],Lp[1]);cc.quadraticCurveTo(...T(s*aw*1.02,bi+.1),Ee[0],Ee[1]);},rw,ew);}
+  }}
+ c.beginPath();for(const[a,b]of cart){c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);}c.strokeStyle=P.cart;c.lineWidth=rw*.8;c.stroke();
+ const cage=[T(-.4,-.02),T(-.7,.1),T(-.8,.35),T(-.75,.6),T(0,.66),T(.75,.6),T(.8,.35),T(.7,.1),T(.4,-.02)];
+ addPart('ribs',own,[{t:'poly',pts:cage}],.5);addLabel('ribs',T(.74,.4),T(.74,.4)[0]<B.tb.cx?'L':'R',B.tb,own);
+ const man=[T(-.09,.025),T(.09,.025),T(.06,.1),T(-.06,.1)],bod=[T(-.055,.1),T(.055,.1),T(.06,.33),T(.03,.36),T(-.03,.36),T(-.06,.33)],xi=[T(-.02,.36),T(.02,.36),T(0,.41)];
+ for(const p of[man,bod,xi]){c.beginPath();roundPoly(c,p,u*.01);fillStroke(c,P.boneFill,P.boneEdge,ew);}
+ addPart('sternum',own,[{t:'poly',pts:[T(-.09,.02),T(.09,.02),T(.06,.41),T(-.06,.41)]}],.08);addLabel('sternum',T(0,.2),'R',B.tb,own);
+ const cl=[];for(const s of[-1,1]){const a=T(s*.08,.015),b=T(s*.9,-.04),k1=T(s*.35,-.06),k2=T(s*.6,.03);
+  band(c,P,cc=>{cc.moveTo(a[0],a[1]);cc.bezierCurveTo(k1[0],k1[1],k2[0],k2[1],b[0],b[1]);},u*.036,ew);cl.push({t:'seg',a,b:T(s*.45,-.01),r:u*.04},{t:'seg',a:T(s*.45,-.01),b,r:u*.04});}
+ addPart('clavicle',own,cl,.05);const ca=T(-.6,-.02);addLabel('clavicle',ca,ca[0]<B.tb.cx?'L':'R',B.tb,own);
+}
+function drawLimbs(c,P,B){
+ const{Pp,u,Y,midS,midH,Ph,la}=B,own='body',ew=Math.max(1,u*.004),yn=nrm(Y);
+ const lab=(id,p,gbPts)=>addLabel(id,p,p[0]<midS[0]?'L':'R',bbox(gbPts),own);
+ const H1=[],RU=[],FE=[],PA=[],TF=[],FO=[];let hl=0,rl=0,fl=0,tl=0,pl=0,ftl=0;
+ for(const[sI,eI,wI]of[[11,13,15],[12,14,16]]){
+  const S0=Pp(sI),E0=Pp(eI),W0=Pp(wI);
+  let a=la(sI,eI);if(a>.01){c.globalAlpha=a;c.beginPath();c.arc(S0[0],S0[1],u*.065,0,7);fillStroke(c,P.boneFill,P.boneEdge,ew);
+   drawBone(c,P,S0,E0,u*.055,u*.06,u*.065,ew,.06);H1.push({t:'seg',a:S0,b:E0,r:u*.07});if(!hl++)lab('humerus',lerp(S0,E0,.5),[S0,E0]);}
+  a=la(eI,wI);if(a>.01){c.globalAlpha=a;const n=mul(prp(nrm(sub(W0,E0))),u*.026);
+   drawBone(c,P,add(E0,n),add(W0,n),u*.03,u*.035,u*.04,ew,.03);drawBone(c,P,sub(E0,n),sub(W0,n),u*.03,u*.045,u*.03,ew,.03);
+   RU.push({t:'seg',a:E0,b:W0,r:u*.07});if(!rl++)lab('radiusUlna',lerp(E0,W0,.5),[E0,W0]);}
+ }
+ if(B.hipA>.01&&S.L.body){c.globalAlpha=B.hipA;
+  for(const s of[-1,1]){const q=a=>a.map(v=>Ph(s*v[0],v[1]));
+   const pel=q([[.3,-.17],[.7,-.23],[1.2,-.22],[1.5,-.15],[1.5,-.08],[1.3,-.04],[1.2,.03],[1.05,.1],[.85,.15],[.6,.16],[.3,.12],[.08,.08],[.06,.04],[.3,.02],[.55,-.02],[.6,-.07],[.35,-.1]]);
+   const ob=[];for(let k=0;k<16;k++){const t=k/16*6.283;ob.push(Ph(s*(.6+Math.cos(t)*.22),.08+Math.sin(t)*.04));}
+   c.beginPath();smoothPath(c,pel,true);smoothPath(c,ob,true);c.fillStyle=P.boneFill;c.fill('evenodd');c.strokeStyle=P.boneEdge;c.lineWidth=ew;c.stroke();PA.push({t:'poly',pts:pel});}
+  const sac=[Ph(-.32,-.17),Ph(.32,-.17),Ph(.25,-.05),Ph(.1,.03),Ph(-.1,.03),Ph(-.25,-.05)];c.beginPath();roundPoly(c,sac,u*.01);fillStroke(c,P.boneFill,P.boneEdge,ew);
+  band(c,P,linePath([Ph(0,.03),Ph(0,.08)]),u*.02,ew);PA.push({t:'poly',pts:sac});
+  const pp=Ph(1.1,-.15);addLabel('pelvis',pp,pp[0]<midS[0]?'L':'R',bbox([Ph(-1.6,-.25),Ph(1.6,.2)]),own);
+ }
+ for(const[hI,kI,aI,heI,tI]of[[23,25,27,29,31],[24,26,28,30,32]]){
+  const Hh=Pp(hI),K=Pp(kI),A=Pp(aI),He=Pp(heI),To=Pp(tI);
+  const lat=nrm(sub(Hh,midH));
+  let a=Math.min(la(hI,kI),B.hipA);
+  if(a>.01){c.globalAlpha=a;c.beginPath();c.arc(Hh[0],Hh[1],u*.055,0,7);fillStroke(c,P.boneFill,P.boneEdge,ew);
+   const tr=add(Hh,add(mul(lat,u*.09),mul(yn,u*.03)));band(c,P,linePath([Hh,tr]),u*.055,ew);
+   drawBone(c,P,lerp(tr,Hh,.25),K,u*.075,u*.07,u*.09,ew,.02);FE.push({t:'seg',a:Hh,b:K,r:u*.09});if(!fl++)lab('femur',lerp(Hh,K,.45),[Hh,K]);
+   const pc=lerp(K,Hh,.05),pr=dist(Hh,K)*.055;c.beginPath();c.arc(pc[0],pc[1],pr,0,7);fillStroke(c,P.boneFill,P.boneEdge,ew);
+   addPart('patella',own,[{t:'circ',c:pc,r:pr*1.2}],0);if(!pl++)lab('patella',pc,[pc,add(pc,[pr,pr])]);}
+  a=la(kI,aI);if(a>.01){c.globalAlpha=a;const n=mul(lat,u*.03);
+   drawBone(c,P,sub(K,mul(lat,u*.01)),sub(A,mul(lat,u*.01)),u*.06,u*.075,u*.05,ew,.03);
+   drawBone(c,P,add(lerp(K,A,.06),n),add(A,mul(n,1.3)),u*.028,u*.035,u*.035,ew,.02);
+   TF.push({t:'seg',a:K,b:A,r:u*.08});if(!tl++)lab('tibiaFibula',lerp(K,A,.5),[K,A]);}
+  a=la(aI,heI,tI);if(a>.01){c.globalAlpha=a;c.beginPath();c.arc(A[0],A[1],u*.04,0,7);fillStroke(c,P.boneFill,P.boneEdge,ew);
+   drawBone(c,P,lerp(A,He,.25),He,u*.06,u*.04,u*.045,ew,0);
+   const base=lerp(A,To,.38),fd=nrm(sub(To,A)),fp=prp(fd);
+   for(let k=-2;k<=2;k++){const b0=add(base,mul(fp,k*u*.022)),t0=add(lerp(base,To,.75),mul(fp,k*u*.035));drawBone(c,P,b0,t0,u*.018,u*.018,u*.016,ew,0);
+    const t1=add(To,mul(fp,k*u*.04));drawBone(c,P,t0,t1,u*.014,u*.012,u*.01,ew,.1);}
+   FO.push({t:'poly',pts:[He,add(To,mul(fp,u*.1)),add(To,mul(fp,-u*.1))]});if(!ftl++)lab('foot',lerp(A,To,.5),[A,To,He]);}
+ }
+ addPart('humerus',own,H1,.1);addPart('radiusUlna',own,RU,.1);addPart('pelvis',own,PA,.3);addPart('femur',own,FE,.1);addPart('tibiaFibula',own,TF,.1);addPart('foot',own,FO,.1);
+}
+function drawBodyVessels(c,P,B,F){
+ const{T,Pp,u,midS,la,midH,Ph}=B,own='body',w=Math.max(1.5,u*.012);c.globalAlpha=B.torsoA;if(B.torsoA<.01)return;
+ const ao=[T(.02,.24),T(-.02,.14),T(.04,.08),T(.12,.11),T(.1,.2),T(.07,.4),T(.05,.6),T(.03,.84)];
+ vessel(c,P,ao,w*1.8);addPart('aorta',own,segsOf(ao,u*.04),0);addLabel('aorta',T(.1,.5),T(.1,.5)[0]<B.tb.cx?'L':'R',B.tb,own);
+ const car=[];
+ for(const s of[-1,1]){
+  const sub0=s<0?[T(.0,.1),T(-.12,.06),T(-.3,.04)]:[T(.1,.1),T(.22,.05),T(.3,.04)];
+  const sI=s<0?12:11,eI=s<0?14:13,wI=s<0?16:15,S0=Pp(sI),E0=Pp(eI),W0=Pp(wI);
+  if(la(sI,eI)>.3){const md=nrm(sub(midS,S0)),off=mul(prp(nrm(sub(E0,S0))),u*.02*(dot(prp(nrm(sub(E0,S0))),md)>0?1:-1));
+   const arm=[...sub0,T(s*.75,.07),add(lerp(S0,E0,.15),off),add(lerp(S0,E0,.6),off),add(E0,off)];
+   if(la(eI,wI)>.3)arm.push(lerp(E0,W0,.5),W0);vessel(c,P,arm,w);
+   if(s<0){addPart('brachialA',own,[{t:'seg',a:arm[4],b:arm[6],r:u*.04}],0);addLabel('brachialA',arm[5],arm[5][0]<midS[0]?'L':'R',bbox([S0,E0]),own);}}
+  if(F){const tgt=add(lerp(F.FP[s<0?172:397],F.FP[152],.25),mul(F.up,-.04*F.faceH)),cp=[T(s*.08,.03),T(s*.1,-.1),tgt];vessel(c,P,cp,w*1.2);car.push(...segsOf(cp,u*.04));}
+  if(B.hipA>.3){const hI=s<0?24:23,kI=s<0?26:25,Hh=Pp(hI),K=Pp(kI),med=mul(nrm(sub(midH,Hh)),u*.03);
+   const leg=[T(.03,.84),Ph(s*.6,-.05),Ph(s*.85,.02)];if(la(hI,kI)>.3)leg.push(add(lerp(Hh,K,.3),med),add(lerp(Hh,K,.8),med),K);
+   vessel(c,P,leg,w*1.2);if(s>0&&leg.length>4){addPart('femoralA',own,segsOf(leg.slice(2),u*.04),0);addLabel('femoralA',leg[3],leg[3][0]<midS[0]?'L':'R',bbox([Hh,K]),own);}}
+ }
+ if(car.length){addPart('carotid',own,car,0);addLabel('carotid',car[car.length-1].a,car[car.length-1].a[0]<midS[0]?'L':'R',B.tb,own);}
+}
+
+/* ---------- HANDS ---------- */
+function handGeom(h,idx){const r=h.pts,p=[];for(let i=0;i<21;i++)p.push(mp(r[i*3],r[i*3+1]));return{p,hs:dist(p[0],p[9])||1,tip:p[8],alpha:h.a,owner:'hand'+idx,gb:bbox(p)};}
+function drawHand(c,P,hg,labels){
+ const{p,hs,owner,gb}=hg,ew=Math.max(1,hs*.018);c.globalAlpha=hg.alpha;
+ const lat=nrm(sub(p[5],p[17])),upH=nrm(sub(p[9],p[0])),rot=Math.atan2(lat[1],lat[0]);
+ const chains=[[1,2,3,4],[5,6,7,8],[9,10,11,12],[13,14,15,16],[17,18,19,20]];
+ if(S.L.outline){c.save();c.globalAlpha*=.35;c.strokeStyle=P.outline;c.lineCap='round';c.lineJoin='round';c.lineWidth=hs*.2;
+  c.beginPath();for(const ch of chains){c.moveTo(p[0][0],p[0][1]);for(const i of ch)c.lineTo(p[i][0],p[i][1]);}c.stroke();
+  c.beginPath();polyPath(c,[0,1,5,9,13,17].map(i=>p[i]));c.fillStyle=P.outline;c.fill();c.restore();c.globalAlpha=hg.alpha;}
+ const side=gb.cx<W/2?'L':'R';
+ if(S.L.hands){
+  const pc=lerp(p[0],p[9],.1),dc=lerp(p[0],p[9],.24);
+  const carp=[[add(pc,mul(lat,.26*hs)),.085],[add(pc,mul(lat,.06*hs)),.08],[add(pc,mul(lat,-.14*hs)),.07],[add(add(pc,mul(lat,-.27*hs)),mul(upH,.03*hs)),.05],
+   [lerp(p[1],p[0],.3),.075],[add(dc,mul(lat,.16*hs)),.065],[add(dc,mul(lat,-.02*hs)),.09],[add(dc,mul(lat,-.2*hs)),.08]];
+  for(const[q,r]of carp){c.beginPath();c.ellipse(q[0],q[1],r*hs,r*hs*1.2,rot,0,7);fillStroke(c,P.boneFill,P.boneEdge,ew);}
+  const MC=[[p[1],p[2],.1],[lerp(p[0],p[5],.3),p[5],.085],[lerp(p[0],p[9],.3),p[9],.085],[lerp(p[0],p[13],.3),p[13],.08],[lerp(p[0],p[17],.32),p[17],.075]];
+  for(const[a,b,w]of MC)drawBone(c,P,a,b,w*hs*.75,w*hs*.6,w*hs*.62,ew,.05);
+  const PH=[[2,3,.085,1],[3,4,.065,.85]];for(const ch of chains.slice(1)){PH.push([ch[0],ch[1],.075,1],[ch[1],ch[2],.065,1],[ch[2],ch[3],.055,.85]);}
+  for(const[i,j,w,f]of PH){const b=lerp(p[i],p[j],f);drawBone(c,P,p[i],b,w*hs*.75,w*hs*.58,w*hs*.55,ew,.07);}
+  addPart('carpals',owner,[{t:'circ',c:lerp(p[0],p[9],.17),r:.22*hs}],.05);
+  addPart('metacarpals',owner,[{t:'poly',pts:[lerp(p[0],p[5],.3),p[5],p[9],p[13],p[17],lerp(p[0],p[17],.32)]},{t:'seg',a:p[1],b:p[2],r:.08*hs}],.1);
+  addPart('thumb',owner,segsOf([p[2],p[3],p[4]],.07*hs),0);
+  addPart('phalanges',owner,chains.slice(1).flatMap(ch=>segsOf(ch.map(i=>p[i]),.07*hs)),0);
+  if(labels){addLabel('carpals',lerp(p[0],p[9],.17),side,gb,owner);addLabel('metacarpals',lerp(p[9],lerp(p[0],p[9],.3),.5),side,gb,owner);addLabel('phalanges',p[10],side,gb,owner);}
+ }
+ if(S.L.tendons){const tsegs=[];
+  for(const ch of chains){const pts=[lerp(p[0],p[ch[0]],.15),...ch.map(i=>p[i])];pts[pts.length-1]=lerp(pts[pts.length-2],pts[pts.length-1],.9);
+   let bend=0;for(let k=1;k<pts.length-1;k++){bend+=1-dot(nrm(sub(pts[k],pts[k-1])),nrm(sub(pts[k+1],pts[k])));}bend=Math.min(1,bend*1.5);
+   c.beginPath();smoothPath(c,pts,false);c.strokeStyle=`rgba(${P.tendon},${.35+bend*.6})`;c.lineWidth=hs*.028*(1-.35*bend);c.lineCap='round';c.stroke();tsegs.push(...segsOf(pts,.05*hs));}
+  addPart('tendons',owner,tsegs,.02);if(labels)addLabel('tendons',p[14],side,gb,owner);}
+}
+
+/* ---------- hit testing ---------- */
+function shapeScore(s,q){
+ if(s.t==='seg'){const ab=sub(s.b,s.a),t=clamp(dot(sub(q,s.a),ab)/(dot(ab,ab)||1),0,1),d=dist(q,add(s.a,mul(ab,t)));return d<s.r?d/s.r:9;}
+ if(s.t==='circ'){const d=dist(q,s.c);return d<s.r?d/s.r:9;}
+ if(s.t==='ell'){const d=sub(q,s.c),x=dot(d,s.ax)/s.rx,y=dot(d,s.ay)/s.ry,r=Math.hypot(x,y);return r<1?r:9;}
+ if(s.t==='poly'){let ins=false;const P=s.pts;for(let i=0,j=P.length-1;i<P.length;j=i++){if(((P[i][1]>q[1])!==(P[j][1]>q[1]))&&(q[0]<(P[j][0]-P[i][0])*(q[1]-P[i][1])/(P[j][1]-P[i][1])+P[i][0]))ins=!ins;}return ins?.5:9;}
+ return 9;
+}
+function hitTest(q,exclude){let best=null,bs=9;for(const pt of PARTS){if(pt.owner===exclude)continue;for(const s of pt.shapes){const sc=shapeScore(s,q);if(sc<9){const v=sc*.5+pt.pri;if(v<bs){bs=v;best=pt;}}}}return best;}
+function drawHighlight(c,part){
+ c.save();c.strokeStyle='#ffd166';c.fillStyle='rgba(255,209,102,0.18)';c.lineWidth=3;c.shadowColor='#ffd166';c.shadowBlur=14;c.lineCap='round';c.lineJoin='round';
+ for(const s of part.shapes){c.beginPath();
+  if(s.t==='seg'){c.moveTo(s.a[0],s.a[1]);c.lineTo(s.b[0],s.b[1]);c.save();c.lineWidth=s.r*1.6;c.strokeStyle='rgba(255,209,102,0.28)';c.stroke();c.restore();continue;}
+  if(s.t==='circ')c.arc(s.c[0],s.c[1],s.r,0,7);
+  else if(s.t==='ell')c.ellipse(s.c[0],s.c[1],s.rx,s.ry,Math.atan2(s.ax[1],s.ax[0]),0,7);
+  else polyPath(c,s.pts);
+  c.fill();c.stroke();}
+ c.restore();
+}
+
+/* ---------- labels ---------- */
+function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();}
+function drawLabels(c,list){
+ if(!list.length)return;const LB=SAFE.b-FS*4.6;
+ const f1=FS,f2=FS*.62,pad=FS*.4,bh=f1*1.05+f2*1.1+pad*1.2,gap=FS*.25,m=8;
+ c.save();c.direction='rtl';
+ const items=[];const seen=new Set();
+ for(const l of list){const k=l.id+'|'+l.owner+'|'+l.side;if(seen.has(k))continue;seen.add(k);
+  const inf=INFO[l.id];if(!inf)continue;c.font=`700 ${f1}px Tajawal`;const w1=c.measureText(inf[0]).width;c.font=`500 ${f2}px Tajawal`;const w2=c.measureText(inf[1]).width;
+  const bw=Math.max(w1,w2)+pad*2;let x=l.side==='L'?l.gb.x0-FS*1.2:l.gb.x1+FS*1.2;
+  if(l.side==='L')x=clamp(x,m+bw,W-m);else x=clamp(x,m,W-m-bw);
+  items.push({l,inf,bw,x,y:clamp(l.anchor[1],SAFE.t+bh/2,LB-bh/2)});}
+ for(const sd of['L','R']){const col=items.filter(i=>i.l.side===sd).sort((a,b)=>a.y-b.y);const placed=[];
+  for(const it of col){let moved=true,guard=0;while(moved&&guard++<60){moved=false;for(const p of placed){const xa=sd==='L'?[it.x-it.bw,it.x]:[it.x,it.x+it.bw],xb=sd==='L'?[p.x-p.bw,p.x]:[p.x,p.x+p.bw];
+    if(Math.abs(it.y-p.y)<bh+gap-.5){it.y=p.y+bh+gap;moved=true;}}}placed.push(it);}
+  if(placed.length){const bot=placed[placed.length-1].y+bh/2,ex=bot-LB;if(ex>0){const room=Math.max(0,placed[0].y-bh/2-SAFE.t),sh=Math.min(ex,room);for(const it of placed)it.y-=sh;}}for(const it of placed)if(it.y>LB-bh/2+1)it.drop=true;
+ }
+ for(const it of items){if(it.drop)continue;const{l,inf,bw}=it,bx=l.side==='L'?it.x-bw:it.x,by=it.y-bh/2,ex=l.side==='L'?it.x:it.x;
+  c.strokeStyle='rgba(140,220,255,0.75)';c.lineWidth=1.3;c.beginPath();c.moveTo(l.anchor[0],l.anchor[1]);c.lineTo(ex,it.y);c.stroke();
+  c.fillStyle='#bff0ff';c.beginPath();c.arc(l.anchor[0],l.anchor[1],FS*.17,0,7);c.fill();
+  rr(c,bx,by,bw,bh,FS*.35);c.fillStyle='rgba(3,12,26,0.78)';c.fill();c.strokeStyle='rgba(95,212,255,0.45)';c.lineWidth=1;c.stroke();
+  c.textAlign='center';c.textBaseline='top';c.fillStyle='#ffffff';c.font=`700 ${f1}px Tajawal`;c.fillText(inf[0],bx+bw/2,by+pad*.55);
+  c.fillStyle='rgba(140,215,255,0.9)';c.font=`500 ${f2}px Tajawal`;c.direction='ltr';c.fillText(inf[1],bx+bw/2,by+pad*.55+f1*1.08);c.direction='rtl';}
+ c.restore();
+}
+function wrapText(c,text,maxW){const words=text.split(' '),lines=[];let cur='';for(const w of words){const t=cur?cur+' '+w:w;if(c.measureText(t).width>maxW&&cur){lines.push(cur);cur=w;}else cur=t;}if(cur)lines.push(cur);return lines;}
+function drawCard(c,part,tip){
+ const inf=INFO[part.id];if(!inf)return;const fs=FS*1.05,pad=fs*.8,cw=S.aspect==='v'?W*.66:Math.min(W*.36,460);
+ c.save();c.direction='rtl';c.font=`500 ${fs}px Tajawal`;const lines=wrapText(c,inf[2],cw-pad*2).slice(0,4);
+ const ch=pad*2+fs*1.45+fs*.95+lines.length*fs*1.4;
+ let x=tip[0]>W/2?tip[0]-cw-FS*2:tip[0]+FS*2,y=tip[1]-ch-FS*1.5;x=clamp(x,10,W-cw-10);y=clamp(y,SAFE.t,SAFE.b-ch);
+ rr(c,x,y,cw,ch,fs*.6);c.fillStyle='rgba(4,14,30,0.9)';c.fill();c.strokeStyle='#ffd166';c.lineWidth=2;c.stroke();
+ c.fillStyle='#ffd166';c.fillRect(x+cw-5,y+fs*.6,3,ch-fs*1.2);
+ c.textAlign='right';c.textBaseline='top';c.fillStyle='#fff';c.font=`800 ${fs*1.3}px Tajawal`;c.fillText(inf[0],x+cw-pad,y+pad);
+ c.fillStyle='rgba(140,215,255,0.95)';c.font=`500 ${fs*.75}px Tajawal`;c.direction='ltr';c.fillText(inf[1],x+cw-pad,y+pad+fs*1.45);c.direction='rtl';
+ c.fillStyle='#dce9fb';c.font=`500 ${fs}px Tajawal`;lines.forEach((ln,i)=>c.fillText(ln,x+cw-pad,y+pad+fs*1.45+fs*.95+i*fs*1.4));
+ c.restore();
+}
+
+/* ---------- compositing ---------- */
+function computeMapper(){const vw=video.videoWidth||1280,vh=video.videoHeight||720,s=Math.max(W/vw,H/vh);M={s,vw,vh,ox:(W-vw*s)/2,oy:(H-vh*s)/2};}
+function drawVideo(c,alpha,filter){c.save();c.globalAlpha=alpha;if(filter&&HAS_FILTER)c.filter=filter;c.translate(W,0);c.scale(-1,1);c.drawImage(video,M.ox,M.oy,M.vw*M.s,M.vh*M.s);c.restore();}
+function drawBG(){
+ if(S.look==='xray'){ctx.fillStyle='#02060d';ctx.fillRect(0,0,W,H);drawVideo(ctx,S.cam,'grayscale(1) contrast(1.35) brightness(0.8)');
+  ctx.save();ctx.globalCompositeOperation='color';ctx.fillStyle='#1d5fb8';ctx.fillRect(0,0,W,H);ctx.restore();ctx.fillStyle=VIGN;ctx.fillRect(0,0,W,H);}
+ else{ctx.fillStyle='#0d1117';ctx.fillRect(0,0,W,H);drawVideo(ctx,S.cam,null);}
+}
+function composeAnat(){
+ if(S.look==='xray'){gctx.clearRect(0,0,glow.width,glow.height);if(HAS_FILTER)gctx.filter='blur(4px)';gctx.drawImage(anat,0,0,glow.width,glow.height);if(HAS_FILTER)gctx.filter='none';
+  ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.9;ctx.drawImage(glow,0,0,W,H);ctx.globalAlpha=1;ctx.drawImage(anat,0,0);ctx.restore();}
+ else ctx.drawImage(anat,0,0);
+}
+
+/* ---------- pointing ---------- */
+function updatePointing(now,ptr){
+ if(!ptr){PT.anchor=null;PT.prog=0;PT.hover=null;if(PT.sel&&now-PT.selT>1500)PT.sel=null;return;}
+ const tip=ptr.tip,hs=ptr.hs;
+ if(!PT.anchor||dist(tip,PT.anchor)>.18*hs){PT.anchor=tip;PT.t0=now;}
+ const hit=hitTest(tip,ptr.owner);PT.hover=hit;const held=now-PT.t0;
+ PT.prog=hit?clamp(held/500,0,1):0;
+ if(hit&&held>=500){PT.sel=hit;PT.selT=now;}
+ else if(PT.sel&&now-PT.selT>1500)PT.sel=null;
+}
+
+/* ---------- main render ---------- */
+function render(now,dt){
+ computeMapper();PARTS.length=0;LABELS.length=0;
+ const P=S.look==='xray'?PX:PM;
+ actx.setTransform(1,0,0,1,0,0);actx.globalAlpha=1;actx.globalCompositeOperation='source-over';actx.clearRect(0,0,W,H);
+ actx.globalCompositeOperation=P.xray?'lighter':'source-over';actx.lineJoin='round';actx.lineCap='round';
+ const F=st.face.a>.01&&st.face.pts?headGeom():null;
+ const B=st.pose.a>.01&&st.pose.pts?poseGeom(F):null;
+ const HD=st.hands.map((h,i)=>h.a>.01&&h.pts?handGeom(h,i):null);
+ let ptr=null;for(const h of HD)if(h&&h.alpha>.5&&(!ptr||h.tip[1]<ptr.tip[1]))ptr=h;
+ if(B){if(S.L.body)drawBodyBack(actx,P,B,F);if(S.L.organs)drawOrgans(actx,P,B);if(S.L.vessels)drawBodyVessels(actx,P,B,F);if(S.L.body){drawRibcage(actx,P,B);drawLimbs(actx,P,B);}}
+ if(F)drawHead(actx,P,F,st.face.a);
+ const others=!!(F||B);
+ for(const h of HD)if(h)drawHand(actx,P,h,!(h===ptr&&others));
+ actx.globalAlpha=1;actx.globalCompositeOperation='source-over';
+ updatePointing(now,ptr);
+ // lens
+ const lensR0=S.lens*Math.min(W,H);
+ if(ptr){lensSt.x+=(ptr.tip[0]-lensSt.x)*.6;lensSt.y+=(ptr.tip[1]-lensSt.y)*.6;}
+ lensSt.a+=((ptr?1:0)-lensSt.a)*Math.min(1,dt/1000*7);
+ const lr=lensR0*(1-Math.pow(1-lensSt.a,3));
+ ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+ let labels=LABELS;
+ if(S.reveal==='full'){drawBG();composeAnat();}
+ else{drawVideo(ctx,1,null);
+  if(lr>2){ctx.save();ctx.beginPath();ctx.arc(lensSt.x,lensSt.y,lr,0,7);ctx.clip();drawBG();composeAnat();ctx.restore();
+   ctx.save();ctx.strokeStyle='rgba(120,225,255,0.95)';ctx.lineWidth=3;ctx.shadowColor='#5fd4ff';ctx.shadowBlur=18;ctx.beginPath();ctx.arc(lensSt.x,lensSt.y,lr,0,7);ctx.stroke();ctx.restore();}
+  labels=LABELS.filter(l=>lr>2&&dist(l.anchor,[lensSt.x,lensSt.y])<lr);}
+ if(PT.sel){const cur=PARTS.find(p=>p.key===PT.sel.key);if(cur)drawHighlight(ctx,cur);}
+ else if(PT.hover&&PT.prog>.15)drawHighlight(ctx,PT.hover);
+ drawLabels(ctx,labels);
+ if(ptr&&PT.hover&&PT.prog>0&&PT.prog<1){ctx.save();ctx.strokeStyle='#ffd166';ctx.lineWidth=4;ctx.lineCap='round';ctx.beginPath();ctx.arc(ptr.tip[0],ptr.tip[1],FS*1.3,-Math.PI/2,-Math.PI/2+PT.prog*6.283);ctx.stroke();ctx.restore();}
+ if(PT.sel){const cur=PARTS.find(p=>p.key===PT.sel.key)||PT.sel;drawCard(ctx,cur,ptr?ptr.tip:(PT.anchor||[W/2,H/2]));}
+ drawHUD(F,B,HD,ptr);
+}
+function chip(x,y,text,alignRight){ctx.font=`600 ${FS*.8}px Tajawal`;const w=ctx.measureText(text).width+FS*1.2,h=FS*1.6,bx=alignRight?x-w:x;rr(ctx,bx,y,w,h,h/2);ctx.fillStyle='rgba(3,12,26,0.72)';ctx.fill();ctx.strokeStyle='rgba(95,212,255,0.35)';ctx.lineWidth=1;ctx.stroke();ctx.fillStyle='#dff4ff';ctx.textBaseline='middle';ctx.textAlign='center';ctx.fillText(text,bx+w/2,y+h/2);return h;}
+function drawHUD(F,B,HD,ptr){
+ ctx.save();ctx.direction='rtl';const m=FS*1.1;
+ ctx.textAlign='right';ctx.textBaseline='top';ctx.fillStyle='#ffffff';ctx.shadowColor='rgba(0,0,0,0.6)';ctx.shadowBlur=8;
+ ctx.font=`800 ${FS*1.5}px Tajawal`;ctx.fillText('مرآة الأشعة',W-m,SAFE.t+m*.6);
+ ctx.font=`500 ${FS*.8}px Tajawal`;ctx.fillStyle='rgba(170,225,255,0.95)';ctx.fillText('تتبّع الوجه واليدين والجسم بالذكاء الاصطناعي',W-m,SAFE.t+m*.6+FS*1.7);ctx.shadowBlur=0;
+ const hn=HD.filter(Boolean).length;
+ const t=`${F?'الوجه ✓':'الوجه —'}  ·  ${hn?'اليد ✓'+(hn>1?'2':''):'اليد —'}  ·  ${poseFailed?'الجسم ✕':B?'الجسم ✓':'الجسم —'}  ·  ${Math.round(fps)} FPS`;
+ chip(m,SAFE.t+m*.6,t,false);
+ let hint='';if(!F&&!B&&!hn)hint='قف أمام الكاميرا ليظهر التشريح عليك';else if(S.reveal==='lens'&&!ptr)hint='ارفع إصبع السبابة لتحريك العدسة';else if(!PT.sel&&ptr)hint='ثبّت السبابة على جزء نصف ثانية لمعرفة اسمه';
+ if(hint){ctx.font=`600 ${FS*.95}px Tajawal`;const w=ctx.measureText(hint).width+FS*1.6;rr(ctx,W/2-w/2,SAFE.b-FS*4.2,w,FS*1.8,FS*.9);ctx.fillStyle='rgba(3,12,26,0.7)';ctx.fill();ctx.fillStyle='#ffe6a8';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(hint,W/2,SAFE.b-FS*3.3);}
+ ctx.font=`500 ${FS*.72}px Tajawal`;ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillStyle='rgba(200,225,255,0.85)';
+ ctx.fillText('نموذج تشريحي تعليمي مبسّط — ليس أشعة حقيقية ولا فحصًا طبيًا ولا يرى داخل الجسم',W/2,SAFE.b-FS*.4);
+ if(countdownVal>0){ctx.fillStyle='rgba(0,0,0,0.35)';ctx.fillRect(0,0,W,H);ctx.font=`800 ${FS*9}px Tajawal`;ctx.fillStyle='#fff';ctx.textBaseline='middle';ctx.fillText(String(countdownVal),W/2,H/2);}
+ ctx.restore();
+}
+function drawIdle(now){ctx.setTransform(1,0,0,1,0,0);const g=ctx.createRadialGradient(W/2,H/2,10,W/2,H/2,Math.max(W,H)*.7);g.addColorStop(0,'#0b2442');g.addColorStop(1,'#02060d');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);}
+
+/* ---------- loop ---------- */
+function frame(now){
+ requestAnimationFrame(frame);
+ const dt=Math.min(100,Math.max(1,now-lastNow));lastNow=now;fps=fps*.93+(1000/dt)*.07;
+ if(running&&video.readyState>=2&&video.videoWidth){
+  if(video.currentTime!==lastVT){lastVT=video.currentTime;try{runDetect();}catch(e){console.warn(e);}}
+  updateAlphas(now,dt);
+  try{render(now,dt);}catch(e){console.error(e);}
+ }else drawIdle(now);
+}
+
+/* ---------- stage size & UI ---------- */
+function setAspect(a){
+ S.aspect=a;if(a==='v'){W=1080;H=1920;SAFE={t:250,b:1670};FS=30;}else{W=1280;H=720;SAFE={t:14,b:706};FS=17;}
+ canvas.width=W;canvas.height=H;anat.width=W;anat.height=H;glow.width=W>>1;glow.height=H>>1;
+ VIGN=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.3,W/2,H/2,Math.max(W,H)*.75);VIGN.addColorStop(0,'rgba(0,0,0,0)');VIGN.addColorStop(1,'rgba(0,0,0,0.55)');
+ fitStage();
+}
+function fitStage(){const mob=innerWidth<=820,wrap=$('stageWrap');const aw=(mob?innerWidth:wrap.clientWidth)-20,ah=mob?innerHeight*.74:wrap.clientHeight-20;const r=W/H;let w=aw,h=w/r;if(h>ah){h=ah;w=h*r;}canvas.style.width=w+'px';canvas.style.height=h+'px';}
+addEventListener('resize',fitStage);
+function syncUI(){
+ document.querySelectorAll('.seg').forEach(sg=>{const k=sg.dataset.key;sg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',S[k]===b.dataset.v));});
+ document.querySelectorAll('[data-layer]').forEach(i=>i.checked=!!S.L[i.dataset.layer]);
+ $('names').checked=S.names;
+ for(const id of['cam','lens','size','ud','fb'])$(id).value=S[id];
+ $('camV').textContent=Math.round(S.cam*100)+'%';$('lensV').textContent=Math.round(S.lens*100)+'%';
+ $('sizeV').textContent=S.size.toFixed(2);$('udV').textContent=S.ud.toFixed(2);$('fbV').textContent=S.fb.toFixed(2);
+}
+document.querySelectorAll('.seg').forEach(sg=>sg.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=sg.dataset.key;
+ if(k==='aspect')setAspect(b.dataset.v);else S[k]=b.dataset.v;if(k==='look')S.cam=b.dataset.v==='xray'?.35:.55;syncUI();}));
+document.querySelectorAll('[data-layer]').forEach(i=>i.addEventListener('change',()=>{S.L[i.dataset.layer]=i.checked;}));
+$('names').addEventListener('change',e=>{S.names=e.target.checked;});
+for(const id of['cam','lens','size','ud','fb'])$(id).addEventListener('input',e=>{S[id]=parseFloat(e.target.value);syncUI();});
+$('resetBtn').onclick=()=>{const a=S.aspect;Object.assign(S,JSON.parse(JSON.stringify(DEF)));S.aspect=a;syncUI();};
+
+/* ---------- recording ---------- */
+function stamp(){const d=new Date(),z=n=>String(n).padStart(2,'0');return`${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}`;}
+function updRec(){const b=$('recBtn');if(rec){const s=Math.floor((performance.now()-recStart)/1000);b.textContent=`⏹ إيقاف التسجيل (${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')})`;b.classList.add('rec');}
+ else if(countdownVal>0){b.textContent='… '+countdownVal;}else{b.textContent='⏺ تسجيل فيديو';b.classList.remove('rec');}}
+setInterval(updRec,500);
+$('recBtn').onclick=()=>{
+ if(rec){rec.stop();return;}if(countdownVal>0)return;
+ if(!running){alert('ابدأ الكاميرا أولًا');return;}
+ if(!window.MediaRecorder||!canvas.captureStream){alert('التسجيل غير مدعوم في هذا المتصفح');return;}
+ countdownVal=3;const iv=setInterval(()=>{countdownVal--;if(countdownVal<=0){clearInterval(iv);countdownVal=0;beginRec();}},1000);
+};
+function beginRec(){
+ const stream=canvas.captureStream(30);
+ const types=['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
+ const type=types.find(t=>MediaRecorder.isTypeSupported(t))||'';
+ try{rec=new MediaRecorder(stream,type?{mimeType:type,videoBitsPerSecond:8e6}:{});}catch(e){rec=null;alert('تعذّر بدء التسجيل');return;}
+ chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
+ rec.onstop=()=>{const mt=rec.mimeType||'video/webm',blob=new Blob(chunks,{type:mt}),a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download=`xray-mirror-${stamp()}.${mt.includes('mp4')?'mp4':'webm'}`;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},5000);rec=null;updRec();};
+ rec.start(250);recStart=performance.now();updRec();
+}
+
+setAspect(innerWidth<innerHeight&&innerWidth<=820?'v':'h');syncUI();requestAnimationFrame(frame);
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
